@@ -1,0 +1,216 @@
+import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
+import { EMBER, colorOf } from "./Sprites";
+import { rand, speedForRadius } from "../physics";
+
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe";
+
+export interface BurstContext {
+  p: Particles;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  inch: number;
+  R: number;
+  hue: number;
+  hue2: number;
+}
+
+export interface ShellDef {
+  id: ShellId;
+  name: string;
+  dot: string;
+  weight: number;
+  burst(c: BurstContext): void;
+}
+
+// Pares de cores de composicoes reais. Estroncio, bario, cobre, sodio, calcio, magnesio.
+export const PALETTES: [number, number][] = [
+  [352, 42],
+  [135, 185],
+  [215, 285],
+  [44, 20],
+  [-1, 215],
+  [28, 350],
+  [285, 330],
+  [180, 135],
+];
+
+const unit = () => {
+  const z = Math.random() * 2 - 1;
+  const a = Math.random() * Math.PI * 2;
+  const m = Math.sqrt(1 - z * z);
+  return [Math.cos(a) * m, z, Math.sin(a) * m] as const;
+};
+
+function basis() {
+  const [nx, ny, nz] = unit();
+  let ax = -nz, az = nx;
+  const al = Math.hypot(ax, az) || 1;
+  ax /= al;
+  az /= al;
+  const bx = ny * az, by = nz * ax - nx * az, bz = -ny * ax;
+  return { a: [ax, 0, az], b: [bx, by, bz] } as const;
+}
+
+interface StarOpts {
+  k: number;
+  speed: number;
+  life: [number, number];
+  size: number;
+  c0: number;
+  c1?: number;
+  flags?: number;
+  emit?: number;
+  tail?: number;
+  strobe?: [number, number];
+  splitAt?: number;
+}
+
+function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) {
+  const s = o.speed * rand(0.94, 1.06);
+  c.p.spawn({
+    x: c.x, y: c.y, z: c.z,
+    vx: c.vx + dx * s, vy: c.vy + dy * s, vz: c.vz + dz * s,
+    life: rand(o.life[0], o.life[1]),
+    size: o.size * rand(0.85, 1.15),
+    k: o.k * rand(0.93, 1.07),
+    c0: o.c0,
+    c1: o.c1 ?? EMBER,
+    flags: o.flags,
+    emit: o.emit,
+    tail: o.tail,
+    splitAt: o.splitAt,
+    strobe: o.strobe ? rand(o.strobe[0], o.strobe[1]) : 0,
+  });
+}
+
+const starCount = (inch: number, per: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(inch * per)));
+
+function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed" | "c0"> & { second?: number }) {
+  const speed = speedForRadius(o.k, R);
+  for (let i = 0; i < n; i++) {
+    const [dx, dy, dz] = unit();
+    const hue = o.second !== undefined && Math.random() < 0.28 ? o.second : c.hue;
+    star(c, dx, dy, dz, { ...o, speed, c0: colorOf(hue) });
+  }
+}
+
+export const SHELLS: ShellDef[] = [
+  {
+    id: "peony", name: "Peony", dot: "hsl(335 90% 66%)", weight: 3,
+    burst(c) {
+      sphere(c, starCount(c.inch, 26, 70, 260), c.R, { k: 0.03, life: [2.3, 3.1], size: 1.6, second: c.hue2 });
+      if (c.inch >= 5 && Math.random() < 0.45) {
+        sphere(c, starCount(c.inch, 9, 24, 80), c.R * 0.45, { k: 0.03, life: [2.0, 2.6], size: 1.5, second: undefined });
+      }
+    },
+  },
+  {
+    id: "mum", name: "Mum", dot: "hsl(48 100% 62%)", weight: 3,
+    burst(c) {
+      sphere(c, starCount(c.inch, 20, 60, 200), c.R, { k: 0.032, life: [2.4, 3.2], size: 1.7, emit: 0.045, tail: 0, second: c.hue2 });
+    },
+  },
+  {
+    id: "ring", name: "Ring", dot: "hsl(190 90% 62%)", weight: 2,
+    burst(c) {
+      const { a, b } = basis();
+      const speed = speedForRadius(0.03, c.R);
+      const n = starCount(c.inch, 9, 36, 90);
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2 + rand(-0.02, 0.02);
+        const ca = Math.cos(t), sa = Math.sin(t);
+        star(c, a[0] * ca + b[0] * sa, a[1] * ca + b[1] * sa, a[2] * ca + b[2] * sa, { k: 0.03, speed, life: [2.3, 2.8], size: 1.7, c0: colorOf(c.hue) });
+      }
+      if (c.inch >= 5) {
+        for (let i = 0; i < n / 2; i++) {
+          const t = (i / (n / 2)) * Math.PI * 2;
+          const ca = Math.cos(t), sa = Math.sin(t);
+          star(c, a[0] * ca + b[0] * sa, a[1] * ca + b[1] * sa, a[2] * ca + b[2] * sa, { k: 0.03, speed: speed * 0.55, life: [2.1, 2.5], size: 1.5, c0: colorOf(c.hue2) });
+        }
+      }
+    },
+  },
+  {
+    id: "heart", name: "Heart", dot: "hsl(350 92% 60%)", weight: 0.7,
+    burst(c) {
+      const k = 0.04;
+      const speed = speedForRadius(k, c.R);
+      const yaw = rand(-0.5, 0.5);
+      const ex = Math.cos(yaw), ez = Math.sin(yaw);
+      const n = starCount(c.inch, 12, 48, 110);
+      const pink = colorOf(Math.random() < 0.5 ? 350 : 330);
+      for (let i = 0; i < n; i++) {
+        const t = (i / n) * Math.PI * 2;
+        const hx = (16 * Math.sin(t) ** 3) / 17;
+        const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17;
+        star(c, hx * ex, hy, hx * ez, { k, speed, life: [2.5, 2.9], size: 1.8, c0: pink, flags: 0 });
+      }
+    },
+  },
+  {
+    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2,
+    burst(c) {
+      sphere(c, starCount(c.inch, 13, 50, 150), c.R * 0.8, { k: 0.04, life: [4.2, 5.4], size: 1.8, emit: 0.03, tail: 1, second: undefined });
+    },
+  },
+  {
+    id: "palm", name: "Palm", dot: "hsl(140 70% 56%)", weight: 2,
+    burst(c) {
+      const arms = Math.round(rand(6, 9));
+      const speed = speedForRadius(0.02, c.R * 1.05);
+      const off = Math.random() * Math.PI;
+      for (let i = 0; i < arms; i++) {
+        const a = off + (i / arms) * Math.PI * 2 + rand(-0.12, 0.12);
+        const up = rand(0.12, 0.7);
+        const m = Math.sqrt(1 - up * up);
+        for (let j = 0; j < 2; j++) {
+          star(c, Math.cos(a) * m, up, Math.sin(a) * m, {
+            k: 0.02, speed: speed * (j === 0 ? 1 : 0.8), life: [3.0, 3.5], size: 3.1, c0: colorOf(c.hue), emit: 0.02, tail: 2,
+          });
+        }
+      }
+    },
+  },
+  {
+    id: "crossette", name: "Crossette", dot: "hsl(275 85% 68%)", weight: 2,
+    burst(c) {
+      const n = starCount(c.inch, 1.6, 8, 18);
+      sphere(c, n, c.R * 0.7, { k: 0.025, life: [2.4, 2.5], size: 2.6, flags: FLAG_SPLIT, splitAt: 1.25, emit: 0.04, tail: 2, second: c.hue2 });
+    },
+  },
+  {
+    id: "crackle", name: "Crackle", dot: "hsl(0 0% 96%)", weight: 2,
+    burst(c) {
+      sphere(c, starCount(c.inch, 20, 70, 200), c.R, { k: 0.03, life: [1.8, 2.7], size: 1.6, flags: FLAG_CRACKLE, second: undefined });
+    },
+  },
+  {
+    id: "strobe", name: "Strobe", dot: "hsl(55 40% 90%)", weight: 1.4,
+    burst(c) {
+      sphere(c, starCount(c.inch, 18, 60, 170), c.R, { k: 0.03, life: [3.0, 4.2], size: 1.7, strobe: [0.16, 0.34], second: undefined });
+    },
+  },
+];
+
+export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
+
+export function pickShell(): ShellDef {
+  const total = SHELLS.reduce((t, s) => t + s.weight, 0);
+  let r = Math.random() * total;
+  for (const s of SHELLS) {
+    r -= s.weight;
+    if (r <= 0) return s;
+  }
+  return SHELLS[0];
+}
+
+export function pickPalette(def: ShellDef): [number, number] {
+  if (def.id === "willow") return [40, 30];
+  if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
+  if (def.id === "heart") return [350, 330];
+  return PALETTES[Math.floor(Math.random() * PALETTES.length)];
+}

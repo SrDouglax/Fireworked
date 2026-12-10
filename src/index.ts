@@ -1,34 +1,55 @@
-import { FireworkedEngine } from "./modules/Engine";
-import { Firework } from "./modules/Firework";
-import { Vector3 } from "./modules/Vector3";
+import { Controls } from "./modules/Controls";
+import { Engine } from "./modules/Engine";
+import { Show } from "./modules/Show";
+import { Sfx } from "./modules/Audio";
 import "./style.css";
 
-function main() {
-  const app = document.getElementById("app") as HTMLCanvasElement | null;
-  const ctx = app?.getContext("2d");
-  if (ctx) {
-    const canvas = ctx.canvas;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const center = new Vector3(ctx.canvas.width / 2, ctx.canvas.height / 2, 0);
-    const subExplosions = [];
-    for (let i = 0; i < 3; i++) {
-      subExplosions.push(new Firework(new Vector3(), Vector3.random(-50, 50, -20, -50, -50, 50), undefined, "white", 2, 3));
-    }
-    const newEngine = new FireworkedEngine(ctx, {
-      fireworks: [new Firework(center, undefined, undefined, undefined, undefined, undefined, subExplosions)],
-    });
-
-    canvas.addEventListener("click", (event) => {
-      const mousePos = new Vector3(event.clientX, event.clientY, 0);
-      newEngine.addFirework(new Firework(mousePos));
-    });
-
-    newEngine.mainLoop();
+const KEY = "fireworked:sound";
+const read = () => {
+  try {
+    return localStorage.getItem(KEY) !== "off";
+  } catch {
+    return true;
   }
-}
+};
+const save = (on: boolean) => {
+  try {
+    localStorage.setItem(KEY, on ? "on" : "off");
+  } catch {
+    /* sem storage, sem preferencia salva */
+  }
+};
 
-document.addEventListener("DOMContentLoaded", () => {
-  main();
+const canvas = document.getElementById("app") as HTMLCanvasElement;
+const sfx = new Sfx();
+sfx.enabled = read();
+const engine = new Engine(canvas, sfx);
+const show = new Show(engine);
+
+const controls = new Controls(
+  { shell: "random", auto: true, slow: false, sound: sfx.enabled },
+  {
+    auto: (on) => (show.enabled = on),
+    slow: (on) => (engine.timeScale = on ? 0.3 : 1),
+    sound: (on) => {
+      sfx.setEnabled(on);
+      save(on);
+    },
+    finale: () => {
+      sfx.unlock();
+      show.finale();
+    },
+  }
+);
+
+engine.onTick = (dt) => show.update(dt);
+engine.onInfo = (text) => controls.setInfo(text);
+
+canvas.addEventListener("pointerdown", (e) => {
+  sfx.unlock();
+  controls.dismissHint();
+  engine.fireAt(e.clientX, e.clientY, controls.pick());
 });
+window.addEventListener("keydown", () => sfx.unlock());
+
+engine.start();
