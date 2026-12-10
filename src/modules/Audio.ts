@@ -13,6 +13,14 @@ const BANDS: [number, number, number, number, number, number][] = [
   [4000, 9000, 0.162, 0.01, 0.02, 0.2],
 ];
 
+// Chiado da queima das estrelas, o cintilante. Medido numa gravacao de sparkler: quase tudo acima de
+// 2 kHz (centroide perto de 7 kHz, 40% entre 8 e 16 kHz), em rajadas, com variacao de ~7 dB a cada 100 ms.
+// Intensidade e duracao em segundos por tipo de bomba.
+const SIZZLE: Record<string, [number, number]> = {
+  strobe: [0.9, 3.8], willow: [0.7, 4.8], palm: [0.6, 3.2], mum: [0.45, 2.8], crackle: [0.5, 2.3],
+  crossette: [0.35, 2.2], peony: [0.15, 2.6], ring: [0.12, 2.4], heart: [0.1, 2.6],
+};
+
 // Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
 function biquad(d: Float32Array, type: "lp" | "hp", f: number, rate: number) {
   const w = (2 * Math.PI * f) / rate;
@@ -42,6 +50,7 @@ export class Sfx {
   private bus!: GainNode;
   private reverb!: GainNode;
   private pool: AudioBuffer[] = [];
+  private fizz: AudioBuffer | null = null;
   private voices = 0;
   enabled = true;
 
@@ -158,6 +167,56 @@ export class Sfx {
     for (let i = 0; i < n; i++) out[i] = (out[i] / (peak || 1)) * (i > n - fade ? (n - i) / fade : 1);
     this.pool.push(buf);
     return buf;
+  }
+
+  private sizzleBuffer(): AudioBuffer {
+    if (this.fizz) return this.fizz;
+    const ctx = this.ctx!;
+    const rate = ctx.sampleRate;
+    const n = Math.floor(rate * 6);
+    const buf = ctx.createBuffer(1, n, rate);
+    const d = buf.getChannelData(0);
+    // Nivel em rajadas. Um processo lento e correlacionado (~80 ms) vira o envelope em escala log.
+    const a = Math.exp(-1 / (0.08 * rate));
+    const b = Math.sqrt(1 - a * a);
+    let slow = 0;
+    for (let i = 0; i < n; i++) {
+      slow = a * slow + b * (Math.random() * 2 - 1) * 1.7;
+      d[i] = (Math.random() * 2 - 1) * Math.exp(0.95 * slow);
+    }
+    biquad(d, "hp", 1300, rate);
+    biquad(d, "lp", 17000, rate);
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += d[i] * d[i];
+    const norm = 0.16 / (Math.sqrt(sum / n) + 1e-9);
+    for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, d[i] * norm));
+    this.fizz = buf;
+    return buf;
+  }
+
+  // Chiado agudo enquanto as estrelas queimam. Some com a distancia bem mais rapido que o estouro,
+  // porque o ar come o agudo, entao so aparece de perto e nas bombas que mais chiam.
+  sizzle(pan: number, dist: number, inch: number, shell: string) {
+    if (!this.ready) return;
+    const spec = SIZZLE[shell];
+    if (!spec) return;
+    const ctx = this.ctx!;
+    const [strength, secs] = spec;
+    const t = ctx.currentTime + dist / SOUND_SPEED + 0.05;
+    const src = ctx.createBufferSource();
+    src.buffer = this.sizzleBuffer();
+    const g = ctx.createGain();
+    const level = (strength * clamp(inch / 6, 0.5, 1.4)) / (1 + dist / 90);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.1);
+    g.gain.setValueAtTime(level, t + secs * 0.6);
+    g.gain.setTargetAtTime(0, t + secs * 0.6, secs * 0.13);
+    const p = ctx.createStereoPanner();
+    p.pan.value = clamp(pan, -1, 1);
+    src.connect(g).connect(p).connect(this.bus);
+    src.start(t, Math.random() * 0.5, secs + 0.6);
+    this.voices++;
+    src.onended = () => this.voices--;
   }
 
   private get ready() {

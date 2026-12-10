@@ -1,3 +1,4 @@
+import { miniature } from "./Icons";
 import { Preview } from "./Preview";
 import { RANDOM_BLURB, SHELLS, SHELL_BY_ID, pickShell, type ShellDef, type ShellId } from "./Shells";
 
@@ -35,7 +36,7 @@ export class Controls {
       b.setAttribute("role", "radio");
       b.setAttribute("aria-label", `${name}. ${blurb}`);
       b.dataset.shell = id;
-      b.innerHTML = `<i class="dot" style="--dot:${dot}"></i><span>${name}</span>`;
+      b.innerHTML = `<span class="mini" style="color:${dot}">${miniature(id)}</span><span>${name}</span>`;
       b.addEventListener("pointerdown", (e) => (this.touch = e.pointerType !== "mouse"));
       b.addEventListener("click", () => {
         this.setShell(id);
@@ -51,7 +52,7 @@ export class Controls {
       group.append(b);
       this.chips.push(b);
     };
-    make("random", "Random", "conic-gradient(#ff5d73, #ffd166, #5dd6a2, #4cc9f0, #b388ff, #ff5d73)", "0", RANDOM_BLURB);
+    make("random", "Random", "hsl(0 0% 88%)", "0", RANDOM_BLURB);
     SHELLS.forEach((s, i) => make(s.id, s.name, s.dot, String(i + 1), s.blurb));
 
     this.toggle("auto", () => this.set("auto", !this.state.auto));

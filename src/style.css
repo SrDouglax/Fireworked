@@ -102,25 +102,27 @@ button:focus-visible {
 
 .chip {
   gap: 8px;
-  padding: 0 12px;
+  padding: 0 12px 0 8px;
 }
 .chip[aria-checked="true"] {
   background: var(--on);
   color: #fff;
 }
 
-.dot {
+.mini {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--dot);
-  opacity: 0.55;
-  transition: opacity 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  opacity: 0.62;
+  transition: opacity 0.15s var(--ease), filter 0.15s var(--ease);
 }
-.chip[aria-checked="true"] .dot {
+.chip:hover .mini {
+  opacity: 0.9;
+}
+.chip[aria-checked="true"] .mini {
   opacity: 1;
-  box-shadow: 0 0 10px 1px var(--dot);
+  filter: drop-shadow(0 0 5px currentColor);
 }
 
 .icon {
@@ -255,7 +257,7 @@ kbd {
   .hint,
   .info,
   button,
-  .dot {
+  .mini {
     transition: none;
   }
 }
