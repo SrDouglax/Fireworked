@@ -10,7 +10,7 @@ Simulador de fogos de artifício em TypeScript e Canvas 2D, sem dependências em
 - **Câmera.** Pinhole, a 350 m dos tubos, com perspectiva real. Bombas mais distantes ficam menores.
 - **Cor e queima.** Cada estrela acende, queima e esfria para laranja, como uma composição real. As caudas são faíscas que perdem velocidade rápido e ficam para trás.
 - **Visual.** Cada estrela é uma risca fina na direção do movimento, com um ponto pequeno na frente. Sem halos grandes nem névoa, que é o que denuncia efeito de computador.
-- **Som.** Sintetizado em tempo real, sem arquivos. Chega com o atraso físico da distância (a 350 m são cerca de 1 s) e perde agudos com ela. Há baque do tubo, estalo seco, ronco grave, eco do relevo, crepitar do crackle e o estalo da crossette.
+- **Som.** Sintetizado em tempo real, sem arquivos, e calibrado em gravações reais (veja abaixo). Chega com o atraso físico da distância (a 350 m são cerca de 1 s) e perde agudos com ela. O estouro vem em pulsos, com os primeiros ecos do relevo entre 0,23 e 0,37 s. O disparo do tubo, o pop da crossette e o estalo do crackle reaproveitam o mesmo pulso em outra velocidade.
 
 ## Tipos de bomba
 
@@ -54,6 +54,19 @@ src/
     ├── Controls.ts       Barra, atalhos e estados
     └── Sprites.ts        Pontos e clarões pré-renderizados
 ```
+
+## Como o som foi calibrado
+
+Analisei 66 estouros isolados de gravações abertas do Wikimedia Commons, em `tools/audio-analysis/`. O som que eu tinha feito antes era um subwoofer. Nas gravações a energia dos primeiros 150 ms fica em 200 a 500 Hz (53%) e 500 a 1500 Hz (23%), com quase nada abaixo de 80 Hz e acima de 4 kHz. A subida leva uns 2 ms e cai uns 16 dB em 30 ms. O estouro não é um golpe só, vem em pulsos.
+
+| Medida | Gravações | Sintético |
+| --- | --- | --- |
+| Subida (10 a 90%) | 2,2 ms | 1,9 ms |
+| 200 a 500 Hz nos primeiros 150 ms | 53% | 53% |
+| 500 a 1500 Hz nos primeiros 150 ms | 23% | 32% |
+| Centroide espectral | 428 Hz | 461 Hz |
+
+Para refazer, rode `fetch.py`, `events.py`, `features.py`, `curves.py`, `fit.py` e `synth_cmp.py` nessa ordem. Precisa de Python com numpy e scipy e de ffmpeg.
 
 ## Desempenho
 

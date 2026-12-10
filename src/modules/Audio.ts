@@ -1,6 +1,36 @@
 import { SOUND_SPEED, clamp, rand } from "../physics";
 
-type Kind = "burst" | "mortar" | "pop" | "click";
+// Bandas do estouro, medidas em 66 estouros reais distantes (gravacoes abertas do Wikimedia Commons).
+// Colunas: de, ate (Hz), ganho, decaimento rapido (s), nivel da cauda, decaimento lento (s).
+// A energia dos primeiros 150 ms fica em 200 a 500 Hz (53%) e 500 a 1500 Hz (23%). Quase nada abaixo
+// de 80 Hz nem acima de 4 kHz. A frente de choque sobe em ~2 ms e cai uns 16 dB em 30 ms.
+const BANDS: [number, number, number, number, number, number][] = [
+  [30, 80, 0.498, 0.018, 0.1, 0.3],
+  [80, 200, 0.45, 0.012, 0.09, 0.4],
+  [200, 500, 3.169, 0.01, 0.07, 0.55],
+  [500, 1500, 0.365, 0.012, 0.12, 0.45],
+  [1500, 4000, 0.013, 0.015, 0.05, 0.35],
+  [4000, 9000, 0.162, 0.01, 0.02, 0.2],
+];
+
+// Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
+function biquad(d: Float32Array, type: "lp" | "hp", f: number, rate: number) {
+  const w = (2 * Math.PI * f) / rate;
+  const al = Math.sin(w) / (2 * 0.7071);
+  const c = Math.cos(w);
+  const a0 = 1 + al;
+  const b0 = (type === "lp" ? 1 - c : 1 + c) / 2 / a0;
+  const b1 = (type === "lp" ? 1 - c : -(1 + c)) / a0;
+  const a1 = (-2 * c) / a0;
+  const a2 = (1 - al) / a0;
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < d.length; i++) {
+    const x = d[i];
+    const y = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y;
+    d[i] = y;
+  }
+}
 
 // Um estouro real, ouvido de longe, e um pulso curto de pressao que atravessa o ambiente.
 // Primeiro vem uma frente de choque seca e uma pancada grave, depois o proprio terreno devolve
@@ -11,7 +41,7 @@ export class Sfx {
   private master!: GainNode;
   private bus!: GainNode;
   private reverb!: GainNode;
-  private pulses = new Map<string, AudioBuffer[]>();
+  private pool: AudioBuffer[] = [];
   private voices = 0;
   enabled = true;
 
@@ -61,7 +91,7 @@ export class Sfx {
     const ir = ctx.createBuffer(2, len, rate);
     const a1 = 1 - Math.exp((-2 * Math.PI * 170) / rate);
     const a2 = 1 - Math.exp((-2 * Math.PI * 1300) / rate);
-    const echoes: [number, number][] = [[0.16, 0.5], [0.41, 0.42], [0.74, 0.34], [1.15, 0.26], [1.7, 0.18], [2.4, 0.11]];
+    const echoes: [number, number][] = [[0.5, 0.4], [0.85, 0.28], [1.2, 0.2], [1.7, 0.12], [2.4, 0.07]];
 
     for (let ch = 0; ch < 2; ch++) {
       const d = ir.getChannelData(ch);
@@ -76,10 +106,10 @@ export class Sfx {
       }
       for (const [at, amp] of echoes) {
         const start = Math.floor((at + rand(-0.03, 0.03) + ch * 0.011) * rate);
-        const width = Math.floor(rate * rand(0.03, 0.07));
+        const width = Math.floor(rate * rand(0.02, 0.045));
         let lp = 0;
         for (let i = 0; i < width && start + i < len; i++) {
-          lp += 0.09 * ((Math.random() * 2 - 1) - lp);
+          lp += 0.22 * ((Math.random() * 2 - 1) - lp);
           d[start + i] += lp * 7 * amp * Math.exp((-3 * i) / width);
         }
       }
@@ -87,61 +117,46 @@ export class Sfx {
     return ir;
   }
 
-  // Pulso base de cada tipo de som, gerado em JS e reaproveitado em algumas variacoes.
-  private pulse(kind: Kind, inch: number): AudioBuffer {
+  // Estouro sintetizado a partir das medidas das gravacoes reais. Cada banda e um ruido filtrado
+  // com decaimento rapido seguido de uma cauda lenta, mais a frente de choque de ~2 ms.
+  // Os demais sons (tubo, estalos) reaproveitam o mesmo pulso em outra velocidade.
+  private pulse(): AudioBuffer {
     const ctx = this.ctx!;
-    const bucket = inch >= 9 ? 10 : inch >= 7 ? 8 : inch >= 5.5 ? 6 : inch >= 4.5 ? 5 : inch >= 3.5 ? 4 : 3;
-    const key = `${kind}${bucket}`;
-    const pool = this.pulses.get(key) ?? [];
-    this.pulses.set(key, pool);
-    if (pool.length >= 4) return pool[Math.floor(Math.random() * pool.length)];
-
+    if (this.pool.length >= 5) return this.pool[Math.floor(Math.random() * this.pool.length)];
     const rate = ctx.sampleRate;
-    const size = clamp(bucket / 6, 0.5, 1.7);
-    const dur = { burst: 0.7, mortar: 0.5, pop: 0.18, click: 0.05 }[kind];
-    const buf = ctx.createBuffer(1, Math.floor(rate * dur), rate);
-    const d = buf.getChannelData(0);
-    const damped = (f: number, tau: number, amp: number) => {
-      for (let i = 0; i < d.length; i++) d[i] += amp * Math.cos((2 * Math.PI * f * i) / rate) * Math.exp(-i / rate / tau);
-    };
-    const nwave = (ms: number, amp: number) => {
-      const n = Math.floor((rate * ms) / 1000);
-      for (let i = 0; i < n * 1.7 && i < d.length; i++) {
-        const x = i / n;
-        d[i] += amp * (x < 1 ? 1 - 2 * x : -1 + (x - 1) / 0.7);
-      }
-    };
-    const grit = (cut: number, tau: number, amp: number) => {
-      let lp = 0;
-      const a = 1 - Math.exp((-2 * Math.PI * cut) / rate);
-      for (let i = 0; i < d.length; i++) {
-        lp += a * ((Math.random() * 2 - 1) - lp);
-        d[i] += amp * lp * Math.exp(-i / rate / tau);
-      }
-    };
+    const n = Math.floor(rate * 2.2);
+    const buf = ctx.createBuffer(1, n, rate);
+    const out = buf.getChannelData(0);
+    const tmp = new Float32Array(n);
 
-    if (kind === "burst") {
-      nwave(rand(3.5, 6.5), 0.8);
-      damped(rand(48, 64) / Math.pow(size, 0.3), rand(0.1, 0.16) * Math.pow(size, 0.6), 0.9);
-      damped(rand(80, 105) / Math.pow(size, 0.3), rand(0.06, 0.1), 0.5);
-      damped(rand(170, 240), 0.035, 0.35);
-      grit(900, 0.07 * size, 2.2);
-    } else if (kind === "mortar") {
-      damped(rand(55, 72), rand(0.07, 0.1), 0.6);
-      grit(320, 0.1, 5);
-    } else if (kind === "pop") {
-      nwave(rand(2.2, 3.5), 0.7);
-      damped(rand(140, 190), 0.03, 0.3);
-      grit(1400, 0.02, 1.4);
-    } else {
-      nwave(rand(1.2, 2.6), 0.9);
-      grit(rand(2200, 4500), 0.006, 1.2);
+    for (const [lo, hi, g, t1, L, t2] of BANDS) {
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        tmp[i] = Math.random() * 2 - 1;
+      }
+      biquad(tmp, "hp", lo, rate);
+      biquad(tmp, "lp", Math.min(hi, rate / 2 - 200), rate);
+      for (let i = 0; i < n; i++) sum += tmp[i] * tmp[i];
+      const norm = 1 / (Math.sqrt(sum / n) + 1e-9);
+      const gain = g * rand(0.85, 1.15) * norm;
+      const k1 = t1 * rand(0.85, 1.2);
+      const k2 = t2 * rand(0.85, 1.2);
+      for (let i = 0; i < n; i++) {
+        const t = i / rate;
+        const env = (1 - L) * Math.exp(-t / k1) + L * Math.exp(-t / k2);
+        out[i] += tmp[i] * gain * env * Math.min(1, t / 0.0008);
+      }
     }
-    // Entrada suave nos primeiros amostras evita estalo digital no inicio do buffer.
+    const nw = Math.floor((rate * rand(1.7, 2.4)) / 1000);
+    for (let i = 0; i < nw * 1.7; i++) {
+      const x = i / nw;
+      out[i] += 0.5 * (x < 1 ? 1 - 2 * x : -1 + (x - 1) / 0.7);
+    }
     let peak = 0;
-    for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
-    for (let i = 0; i < d.length; i++) d[i] /= peak || 1;
-    pool.push(buf);
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
+    const fade = Math.floor(rate * 0.3);
+    for (let i = 0; i < n; i++) out[i] = (out[i] / (peak || 1)) * (i > n - fade ? (n - i) / fade : 1);
+    this.pool.push(buf);
     return buf;
   }
 
@@ -149,59 +164,71 @@ export class Sfx {
     return this.ctx !== null && this.enabled && this.voices < 70;
   }
 
-  private play(kind: Kind, inch: number, pan: number, dist: number, dry: number, wet: number, extraDelay = 0) {
+  private play(o: { rate: number; pan: number; dist: number; dry: number; wet: number; delay?: number; length?: number; cut?: number }) {
     const ctx = this.ctx!;
-    const t = ctx.currentTime + dist / SOUND_SPEED + extraDelay;
+    const t = ctx.currentTime + o.dist / SOUND_SPEED + (o.delay ?? 0);
     const src = ctx.createBufferSource();
-    src.buffer = this.pulse(kind, inch);
+    src.buffer = this.pulse();
+    src.playbackRate.value = o.rate;
 
-    // O ar absorve os agudos com a distancia, e o nivel cai com ela.
+    // As gravacoes ja tem a perda de agudos de quem ouve de longe. O ar so completa isso.
     const air = ctx.createBiquadFilter();
     air.type = "lowpass";
-    air.frequency.value = 7500 / (1 + dist / 150);
+    air.frequency.value = Math.min(o.cut ?? 12000, 14000 / (1 + o.dist / 400));
     air.Q.value = 0.5;
-    const air2 = ctx.createBiquadFilter();
-    air2.type = "lowpass";
-    air2.frequency.value = 12000 / (1 + dist / 150);
-    src.connect(air).connect(air2);
+    src.connect(air);
 
-    const level = 1 / (1 + dist / 260);
+    const level = 1 / (1 + o.dist / 260);
+    const env = ctx.createGain();
+    if (o.length) {
+      env.gain.setValueAtTime(1, t);
+      env.gain.setTargetAtTime(0, t + o.length * 0.6, o.length * 0.12);
+    }
+    air.connect(env);
+
     const dryGain = ctx.createGain();
-    dryGain.gain.value = dry * level;
+    dryGain.gain.value = o.dry * level;
     const p = ctx.createStereoPanner();
-    p.pan.value = clamp(pan, -1, 1);
-    air2.connect(dryGain).connect(p).connect(this.bus);
+    p.pan.value = clamp(o.pan, -1, 1);
+    env.connect(dryGain).connect(p).connect(this.bus);
 
     const wetGain = ctx.createGain();
-    wetGain.gain.value = wet * level;
-    air2.connect(wetGain).connect(this.reverb);
+    wetGain.gain.value = o.wet * level;
+    env.connect(wetGain).connect(this.reverb);
 
-    src.start(t);
+    src.start(t, 0, o.length ? o.length * 1.2 : undefined);
     this.voices++;
     src.onended = () => this.voices--;
   }
 
-  // Disparo da carga de elevacao. Um "fump" abafado, ouvido depois da luz.
+  // Disparo da carga de elevacao. O mesmo pulso, bem mais grave e abafado.
   mortar(pan: number, dist: number, inch: number) {
     if (!this.ready) return;
-    this.play("mortar", inch, pan, dist, 0.55 * clamp(inch / 6, 0.5, 1.4), 0.45);
+    this.play({ rate: 0.55, pan, dist, dry: 0.5 * clamp(inch / 6, 0.5, 1.4), wet: 0.4, length: 0.55, cut: 420 });
   }
 
-  // Estouro da bomba.
+  // Estouro da bomba. Calibre maior fica um pouco mais grave e mais longo.
   burst(pan: number, dist: number, inch: number) {
     if (!this.ready) return;
-    this.play("burst", inch, pan, dist, rand(0.85, 1) * clamp(inch / 6, 0.55, 1.3), 0.8, rand(0, 0.02));
+    const rate = clamp(Math.pow(6 / inch, 0.3), 0.8, 1.25);
+    const dry = clamp(inch / 6, 0.6, 1.25);
+    this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.6, delay: rand(0, 0.02), cut: 4200 });
+    // Nas gravacoes o estouro nao e um golpe so. Vem em pulsos (a carga, a ignicao das estrelas)
+    // e o primeiro eco volta entre 0,23 e 0,37 s. Sao copias menores, em outra velocidade.
+    this.play({ rate: rate * rand(0.75, 1), pan, dist, dry: 0.4 * dry, wet: 0.2, delay: rand(0.045, 0.13), length: 0.18, cut: 2800 });
+    this.play({ rate: rate * rand(0.75, 0.95), pan, dist, dry: 0.35 * dry, wet: 0.2, delay: rand(0.22, 0.38), length: 0.25, cut: 2400 });
+    if (Math.random() < 0.5) this.play({ rate: rate * rand(0.7, 0.9), pan, dist, dry: 0.2 * dry, wet: 0.1, delay: rand(0.45, 0.9), length: 0.3, cut: 1800 });
   }
 
-  // Divisao de uma crossette.
+  // Divisao de uma crossette. Carga menor, entao mais aguda e curta.
   pop(pan: number, dist: number) {
     if (!this.ready) return;
-    this.play("pop", 4, pan, dist, 0.5, 0.35, rand(0, 0.04));
+    this.play({ rate: rand(1.9, 2.4), pan, dist, dry: 0.45, wet: 0.3, delay: rand(0, 0.04), length: 0.2 });
   }
 
-  // Estalo de uma estrela de crackle.
+  // Estalo de uma estrela de crackle. Ainda menor.
   click(pan: number, dist: number) {
     if (!this.ready) return;
-    this.play("click", 4, pan, dist, rand(0.25, 0.6), 0.22, rand(0, 0.07));
+    this.play({ rate: rand(2.8, 4), pan, dist, dry: rand(0.2, 0.5), wet: 0.2, delay: rand(0, 0.07), length: 0.07 });
   }
 }
