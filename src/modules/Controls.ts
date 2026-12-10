@@ -1,4 +1,5 @@
-import { SHELLS, SHELL_BY_ID, pickShell, type ShellDef, type ShellId } from "./Shells";
+import { Preview } from "./Preview";
+import { RANDOM_BLURB, SHELLS, SHELL_BY_ID, pickShell, type ShellDef, type ShellId } from "./Shells";
 
 export type Pick = ShellId | "random";
 
@@ -21,23 +22,37 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 export class Controls {
   private chips: HTMLButtonElement[] = [];
   private idle = 0;
+  private preview = new Preview($("card-canvas") as HTMLCanvasElement);
+  private hideTimer = 0;
+  private touch = false;
 
   constructor(readonly state: ControlState, private on: ControlEvents) {
     const group = $("shells");
-    const make = (id: Pick, name: string, dot: string, key: string) => {
+    const make = (id: Pick, name: string, dot: string, key: string, blurb: string) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
       b.setAttribute("role", "radio");
+      b.setAttribute("aria-label", `${name}. ${blurb}`);
       b.dataset.shell = id;
-      b.title = `${name} (${key})`;
       b.innerHTML = `<i class="dot" style="--dot:${dot}"></i><span>${name}</span>`;
-      b.addEventListener("click", () => this.setShell(id));
+      b.addEventListener("pointerdown", (e) => (this.touch = e.pointerType !== "mouse"));
+      b.addEventListener("click", () => {
+        this.setShell(id);
+        if (this.touch) {
+          this.open(b, id, name, key, blurb);
+          this.hideTimer = window.setTimeout(() => this.close(), 2600);
+        }
+      });
+      b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && this.open(b, id, name, key, blurb));
+      b.addEventListener("pointerleave", () => this.later());
+      b.addEventListener("focus", () => b.matches(":focus-visible") && this.open(b, id, name, key, blurb));
+      b.addEventListener("blur", () => this.later());
       group.append(b);
       this.chips.push(b);
     };
-    make("random", "Random", "conic-gradient(#ff5d73, #ffd166, #5dd6a2, #4cc9f0, #b388ff, #ff5d73)", "0");
-    SHELLS.forEach((s, i) => make(s.id, s.name, s.dot, String(i + 1)));
+    make("random", "Random", "conic-gradient(#ff5d73, #ffd166, #5dd6a2, #4cc9f0, #b388ff, #ff5d73)", "0", RANDOM_BLURB);
+    SHELLS.forEach((s, i) => make(s.id, s.name, s.dot, String(i + 1), s.blurb));
 
     this.toggle("auto", () => this.set("auto", !this.state.auto));
     this.toggle("slow", () => this.set("slow", !this.state.slow));
@@ -52,6 +67,32 @@ export class Controls {
     for (const ev of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(ev, () => this.wake(), { passive: true });
     this.render();
     this.wake();
+  }
+
+  // Cartao com uma previa viva da bomba, ancorado no chip sob o ponteiro ou o foco.
+  private open(chip: HTMLElement, id: Pick, name: string, key: string, blurb: string) {
+    window.clearTimeout(this.hideTimer);
+    const card = $("card");
+    $("card-name").textContent = name;
+    $("card-key").textContent = key;
+    $("card-desc").textContent = blurb;
+    const r = chip.getBoundingClientRect();
+    const w = card.offsetWidth || 208;
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+    card.style.left = `${left}px`;
+    card.style.bottom = `${window.innerHeight - $("bar").getBoundingClientRect().top + 8}px`;
+    card.classList.add("open");
+    this.preview.show(id === "random" ? null : SHELL_BY_ID[id]);
+  }
+
+  private later() {
+    window.clearTimeout(this.hideTimer);
+    this.hideTimer = window.setTimeout(() => this.close(), 120);
+  }
+
+  private close() {
+    $("card").classList.remove("open");
+    this.preview.stop();
   }
 
   private toggle(id: string, fn: () => void) {

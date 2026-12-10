@@ -149,6 +149,59 @@ button:focus-visible {
   display: block;
 }
 
+.card {
+  position: fixed;
+  z-index: 30;
+  width: 208px;
+  padding: 8px 8px 12px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.card.open {
+  opacity: 1;
+  transform: none;
+}
+.card canvas {
+  display: block;
+  width: 192px;
+  height: 128px;
+  border-radius: 10px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 4px 0;
+}
+.card-head strong {
+  color: #fff;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+kbd {
+  min-width: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font: 500 11px/16px system-ui, sans-serif;
+  text-align: center;
+}
+.card p {
+  margin: 4px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .hint,
 .info {
   position: fixed;
@@ -177,6 +230,10 @@ button:focus-visible {
   color: rgba(255, 255, 255, 0.42);
 }
 
+.idle .card,
+.bare .card {
+  opacity: 0;
+}
 .idle .bar,
 .bare .bar {
   opacity: 0;
@@ -194,6 +251,7 @@ button:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .bar,
+  .card,
   .hint,
   .info,
   button,

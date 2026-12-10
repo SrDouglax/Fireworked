@@ -13,6 +13,12 @@
     <p class="hint" id="hint">Tap anywhere to launch a shell</p>
     <p class="info" id="info" aria-live="off"></p>
 
+    <div class="card" id="card" aria-hidden="true">
+      <canvas id="card-canvas"></canvas>
+      <div class="card-head"><strong id="card-name"></strong><kbd id="card-key"></kbd></div>
+      <p id="card-desc"></p>
+    </div>
+
     <div class="bar" id="bar" role="toolbar" aria-label="Fireworks controls">
       <div class="group chips" id="shells" role="radiogroup" aria-label="Shell type"></div>
       <span class="sep" aria-hidden="true"></span>

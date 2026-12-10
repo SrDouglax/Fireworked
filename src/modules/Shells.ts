@@ -23,6 +23,7 @@ export interface ShellDef {
   name: string;
   dot: string;
   weight: number;
+  blurb: string;
   burst(c: BurstContext): void;
 }
 
@@ -100,7 +101,7 @@ function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed"
 
 export const SHELLS: ShellDef[] = [
   {
-    id: "peony", name: "Peony", dot: "hsl(335 90% 66%)", weight: 3,
+    id: "peony", name: "Peony", dot: "hsl(335 90% 66%)", weight: 3, blurb: "A clean sphere of bright stars with no tails.",
     burst(c) {
       sphere(c, starCount(c.inch, 26, 70, 260), c.R, { k: 0.03, life: [2.3, 3.1], size: 1.6, second: c.hue2 });
       if (c.inch >= 5 && Math.random() < 0.45) {
@@ -109,13 +110,13 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "mum", name: "Mum", dot: "hsl(48 100% 62%)", weight: 3,
+    id: "mum", name: "Mum", dot: "hsl(48 100% 62%)", weight: 3, blurb: "A sphere of stars that leave sparkling tails.",
     burst(c) {
       sphere(c, starCount(c.inch, 20, 60, 200), c.R, { k: 0.032, life: [2.4, 3.2], size: 1.7, emit: 0.045, tail: 0, second: c.hue2 });
     },
   },
   {
-    id: "ring", name: "Ring", dot: "hsl(190 90% 62%)", weight: 2,
+    id: "ring", name: "Ring", dot: "hsl(190 90% 62%)", weight: 2, blurb: "Stars in a single plane, seen as a tilted ring.",
     burst(c) {
       const { a, b } = basis();
       const speed = speedForRadius(0.03, c.R);
@@ -135,7 +136,7 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "heart", name: "Heart", dot: "hsl(350 92% 60%)", weight: 0.7,
+    id: "heart", name: "Heart", dot: "hsl(350 92% 60%)", weight: 0.7, blurb: "A shaped shell that holds a heart for a moment.",
     burst(c) {
       const k = 0.04;
       const speed = speedForRadius(k, c.R);
@@ -152,13 +153,13 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2,
+    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2, blurb: "Slow golden stars with long tails that droop.",
     burst(c) {
       sphere(c, starCount(c.inch, 13, 50, 150), c.R * 0.8, { k: 0.04, life: [4.2, 5.4], size: 1.8, emit: 0.03, tail: 1, second: undefined });
     },
   },
   {
-    id: "palm", name: "Palm", dot: "hsl(140 70% 56%)", weight: 2,
+    id: "palm", name: "Palm", dot: "hsl(140 70% 56%)", weight: 2, blurb: "A few heavy comets that arch like palm fronds.",
     burst(c) {
       const arms = Math.round(rand(6, 9));
       const speed = speedForRadius(0.02, c.R * 1.05);
@@ -176,20 +177,20 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "crossette", name: "Crossette", dot: "hsl(275 85% 68%)", weight: 2,
+    id: "crossette", name: "Crossette", dot: "hsl(275 85% 68%)", weight: 2, blurb: "Big stars that split into four crosses mid air.",
     burst(c) {
       const n = starCount(c.inch, 1.6, 8, 18);
       sphere(c, n, c.R * 0.7, { k: 0.025, life: [2.4, 2.5], size: 2.6, flags: FLAG_SPLIT, splitAt: 1.25, emit: 0.04, tail: 2, second: c.hue2 });
     },
   },
   {
-    id: "crackle", name: "Crackle", dot: "hsl(0 0% 96%)", weight: 2,
+    id: "crackle", name: "Crackle", dot: "hsl(0 0% 96%)", weight: 2, blurb: "Stars that burn out with a sharp pop.",
     burst(c) {
       sphere(c, starCount(c.inch, 20, 70, 200), c.R, { k: 0.03, life: [1.8, 2.7], size: 1.6, flags: FLAG_CRACKLE, second: undefined });
     },
   },
   {
-    id: "strobe", name: "Strobe", dot: "hsl(55 40% 90%)", weight: 1.4,
+    id: "strobe", name: "Strobe", dot: "hsl(55 40% 90%)", weight: 1.4, blurb: "Stars that blink as they fall.",
     burst(c) {
       sphere(c, starCount(c.inch, 18, 60, 170), c.R, { k: 0.03, life: [3.0, 4.2], size: 1.7, strobe: [0.16, 0.34], second: undefined });
     },
@@ -214,3 +215,5 @@ export function pickPalette(def: ShellDef): [number, number] {
   if (def.id === "heart") return [350, 330];
   return PALETTES[Math.floor(Math.random() * PALETTES.length)];
 }
+
+export const RANDOM_BLURB = "Any shell, picked for you each time.";
