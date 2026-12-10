@@ -1,5 +1,5 @@
 import { G, REF_Z, rand } from "../physics";
-import { EMBER, GOLD, WHITE, spriteAt } from "./Sprites";
+import { EMBER, GOLD, WHITE, spriteAt, strokeStyle } from "./Sprites";
 
 export const FLAG_SPLIT = 1;
 export const FLAG_CRACKLE = 2;
@@ -46,6 +46,8 @@ const TAILS = [
 
 export class Particles {
   n = 0;
+  // De 0,35 a 1. O motor baixa quando o quadro demora, e so as caudas pagam o preco.
+  quality = 1;
   private x: Float32Array;
   private y: Float32Array;
   private z: Float32Array;
@@ -150,7 +152,7 @@ export class Particles {
     for (const a of this.all) a[i] = a[last];
   }
 
-  update(dt: number, wx: number, wz: number) {
+  update(dt: number) {
     for (let i = this.n - 1; i >= 0; i--) {
       const life = this.life[i] - dt;
       const flags = this.flags[i];
@@ -166,24 +168,22 @@ export class Particles {
       }
       this.life[i] = life;
 
-      // Arrasto quadratico relativo ao ar, mais gravidade. O vento so empurra o que ja esta lento.
-      const rx = this.vx[i] - wx;
-      const rz = this.vz[i] - wz;
-      const ry = this.vy[i];
-      const drag = this.k[i] * Math.sqrt(rx * rx + ry * ry + rz * rz);
-      this.vx[i] -= rx * drag * dt;
-      this.vy[i] -= ry * drag * dt + G * dt;
-      this.vz[i] -= rz * drag * dt;
+      // Arrasto quadratico no ar parado, mais gravidade.
+      const drag = this.k[i] * Math.sqrt(this.vx[i] * this.vx[i] + this.vy[i] * this.vy[i] + this.vz[i] * this.vz[i]);
+      this.vx[i] -= this.vx[i] * drag * dt;
+      this.vy[i] -= this.vy[i] * drag * dt + G * dt;
+      this.vz[i] -= this.vz[i] * drag * dt;
       this.x[i] += this.vx[i] * dt;
       this.y[i] += this.vy[i] * dt;
       this.z[i] += this.vz[i] * dt;
 
       const every = this.emitEvery[i];
       if (every > 0 && !this.crowded) {
+        const step = every / this.quality;
         let t = this.emitT[i] + dt;
         const prof = TAILS[this.tail[i]];
-        while (t >= every) {
-          t -= every;
+        while (t >= step) {
+          t -= step;
           this.ember(
             this.x[i], this.y[i], this.z[i],
             this.vx[i] * 0.25 + rand(-prof.jitter, prof.jitter),
@@ -214,10 +214,10 @@ export class Particles {
   // Crossette. A carga interna divide a estrela em quatro, em cruz, perpendicular a trajetoria.
   private split(i: number) {
     const vx = this.vx[i], vy = this.vy[i], vz = this.vz[i];
-    const sp = Math.hypot(vx, vy, vz) || 1;
+    const sp = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
     const dx = vx / sp, dy = vy / sp, dz = vz / sp;
     let ax = -dz, ay = 0, az = dx;
-    const al = Math.hypot(ax, az);
+    const al = Math.sqrt(ax * ax + az * az);
     if (al < 1e-3) ax = 1;
     else { ax /= al; az /= al; }
     const bx = dy * az - dz * ay, by = dz * ax - dx * az, bz = dx * ay - dy * ax;
@@ -238,32 +238,94 @@ export class Particles {
     this.hooks.split(this.x[i], this.y[i], this.z[i]);
   }
 
+  // As riscas saem agrupadas por cor, alfa e espessura, e cada grupo vira um unico stroke.
+  // Chamar stroke por estrela era o gargalo.
+  private buckets = new Map<number, Bucket>();
+  private used: Bucket[] = [];
+
+  private seg(id: number, level: number, wl: number, x0: number, y0: number, x1: number, y1: number) {
+    const key = (id * 9 + level) * 4 + wl;
+    let b = this.buckets.get(key);
+    if (!b) {
+      b = { style: strokeStyle(id, level), width: WIDTHS[wl], v: [], n: 0 };
+      this.buckets.set(key, b);
+    }
+    if (b.n === 0) this.used.push(b);
+    b.v[b.n++] = x0;
+    b.v[b.n++] = y0;
+    b.v[b.n++] = x1;
+    b.v[b.n++] = y1;
+  }
+
+  // Cada estrela vira uma risca fina na direcao do movimento, como no obturador de uma camera,
+  // com um ponto pequeno e brilhante na frente.
   draw(ctx: CanvasRenderingContext2D, cam: Camera, time: number, calm: boolean) {
     ctx.globalCompositeOperation = "lighter";
     const { cx, hy, f, camY, k: ks } = cam;
+    const right = cx * 2 + 40;
     for (let i = 0; i < this.n; i++) {
       const z = this.z[i];
       if (z < 20) continue;
       const p = f / z;
       const sx = cx + this.x[i] * p;
       const sy = hy - (this.y[i] - camY) * p;
-      if (sx < -40 || sy < -40 || sy > hy + 40) continue;
+      if (sx < -40 || sx > right || sy < -40 || sy > hy + 40) continue;
 
       const t = this.life[i] / this.max[i];
       const age = this.max[i] - this.life[i];
-      const burnout = this.flags[i] & FLAG_EMBER ? t : Math.min(1, this.life[i] / (0.3 * this.max[i]));
-      let a = Math.min(1, age / 0.06) * burnout;
+      const ember = (this.flags[i] & FLAG_EMBER) !== 0;
+      const burnout = ember ? t : Math.min(1, this.life[i] / (0.28 * this.max[i]));
+      let a = Math.min(1, age / 0.05) * burnout;
       const strobe = this.strobe[i];
       if (strobe > 0) {
         const ph = ((time + this.seed[i] * strobe) % strobe) / strobe;
-        a *= calm ? 0.6 : ph < 0.16 ? 1 : 0.04;
+        a *= calm ? 0.6 : ph < 0.16 ? 1 : 0.03;
+      } else if (!calm) {
+        a *= 0.86 + 0.14 * Math.sin(time * 37 + this.seed[i] * 90);
       }
-      if (a < 0.02) continue;
+      const level = Math.round(a * (ember ? 0.7 : 1) * 8);
+      if (level < 1) continue;
 
-      const dia = this.size[i] * 6 * ks * (REF_Z / z) * (0.7 + 0.3 * t);
-      ctx.globalAlpha = a;
-      ctx.drawImage(spriteAt(t > 0.38 ? this.c0[i] : this.c1[i]), sx - dia / 2, sy - dia / 2, dia, dia);
+      const w = Math.max(0.7, this.size[i] * 0.62 * ks * (REF_Z / z));
+      const wl = w < 1 ? 0 : w < 1.45 ? 1 : w < 2.05 ? 2 : 3;
+      const id = t > 0.36 ? this.c0[i] : this.c1[i];
+      const dx = this.vx[i] * p;
+      const dy = this.vy[i] * p;
+
+      if (ember) {
+        this.seg(id, level, wl, sx - dx * 0.06, sy + dy * 0.06, sx, sy);
+      } else {
+        const m1x = sx - dx * 0.07, m1y = sy + dy * 0.07;
+        this.seg(id, Math.max(1, Math.round(level * 0.4)), wl, sx - dx * 0.17, sy + dy * 0.17, m1x, m1y);
+        this.seg(id, level, wl, m1x, m1y, sx, sy);
+        const d = w * 2.6;
+        ctx.globalAlpha = a;
+        ctx.drawImage(spriteAt(id), sx - d / 2, sy - d / 2, d, d);
+      }
     }
     ctx.globalAlpha = 1;
+    ctx.lineCap = "round";
+    for (const b of this.used) {
+      ctx.strokeStyle = b.style;
+      ctx.lineWidth = b.width;
+      ctx.beginPath();
+      const v = b.v;
+      for (let j = 0; j < b.n; j += 4) {
+        ctx.moveTo(v[j], v[j + 1]);
+        ctx.lineTo(v[j + 2], v[j + 3]);
+      }
+      ctx.stroke();
+      b.n = 0;
+    }
+    this.used.length = 0;
   }
 }
+
+interface Bucket {
+  style: string;
+  width: number;
+  v: number[];
+  n: number;
+}
+
+const WIDTHS = [0.8, 1.2, 1.7, 2.4];

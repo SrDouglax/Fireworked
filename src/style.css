@@ -37,14 +37,15 @@ body {
 
 .bar {
   position: fixed;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: 20;
   display: flex;
   align-items: center;
   gap: 8px;
-  width: max-content;
+  width: fit-content;
   max-width: calc(100vw - 32px);
   padding: 6px;
   overflow-x: auto;
@@ -179,7 +180,7 @@ button:focus-visible {
 .idle .bar,
 .bare .bar {
   opacity: 0;
-  transform: translate(-50%, 8px);
+  transform: translateY(8px);
   pointer-events: none;
 }
 .idle .info,
