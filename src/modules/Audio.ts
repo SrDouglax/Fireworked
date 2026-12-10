@@ -22,6 +22,10 @@ const SIZZLE: Record<string, [number, number]> = {
 };
 
 // Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
+function gauss() {
+  return Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(2 * Math.PI * Math.random());
+}
+
 function biquad(d: Float32Array, type: "lp" | "hp", f: number, rate: number) {
   const w = (2 * Math.PI * f) / rate;
   const al = Math.sin(w) / (2 * 0.7071);
@@ -169,6 +173,8 @@ export class Sfx {
     return buf;
   }
 
+  // Cintilar de estrelas que queimam e estalam. Em gravacao real nao e ruido continuo, sao estalos
+  // curtos (~1 ms) em rajadas, com amplitudes bem desiguais e energia concentrada em 2 a 4 kHz.
   private sizzleBuffer(): AudioBuffer {
     if (this.fizz) return this.fizz;
     const ctx = this.ctx!;
@@ -176,19 +182,23 @@ export class Sfx {
     const n = Math.floor(rate * 6);
     const buf = ctx.createBuffer(1, n, rate);
     const d = buf.getChannelData(0);
-    // Nivel em rajadas. Um processo lento e correlacionado (~80 ms) vira o envelope em escala log.
-    const a = Math.exp(-1 / (0.08 * rate));
+    const a = Math.exp(-1 / (0.35 * rate));
     const b = Math.sqrt(1 - a * a);
     let slow = 0;
     for (let i = 0; i < n; i++) {
       slow = a * slow + b * (Math.random() * 2 - 1) * 1.7;
-      d[i] = (Math.random() * 2 - 1) * Math.exp(0.95 * slow);
+      if (Math.random() < (900 * Math.exp(0.4 * slow)) / rate) {
+        const amp = Math.exp(0.6 * gauss());
+        const len = Math.floor(rate * rand(0.0009, 0.0022));
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        for (let k = 0; k < len && i + k < n; k++) d[i + k] += sign * amp * Math.exp((-4 * k) / len) * (Math.random() * 2 - 1);
+      }
     }
-    biquad(d, "hp", 1300, rate);
-    biquad(d, "lp", 17000, rate);
+    biquad(d, "hp", 2000, rate);
+    biquad(d, "lp", 4000, rate);
     let sum = 0;
     for (let i = 0; i < n; i++) sum += d[i] * d[i];
-    const norm = 0.16 / (Math.sqrt(sum / n) + 1e-9);
+    const norm = 0.05 / (Math.sqrt(sum / n) + 1e-9);
     for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, d[i] * norm));
     this.fizz = buf;
     return buf;
@@ -206,7 +216,7 @@ export class Sfx {
     const src = ctx.createBufferSource();
     src.buffer = this.sizzleBuffer();
     const g = ctx.createGain();
-    const level = (strength * clamp(inch / 6, 0.5, 1.4)) / (1 + dist / 90);
+    const level = (0.12 * strength * clamp(inch / 6, 0.5, 1.4)) / (1 + dist / 90);
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(level, t + 0.1);
     g.gain.setValueAtTime(level, t + secs * 0.6);
