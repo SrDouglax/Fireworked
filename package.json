@@ -2,11 +2,27 @@
   "name": "fireworked",
   "private": true,
   "version": "0.0.0",
+  "description": "A physically based fireworks simulator in TypeScript and Canvas 2D, with synthesized sound calibrated on real recordings.",
+  "license": "MIT",
+  "homepage": "https://srdouglax.github.io/fireworked/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SrDouglax/fireworked.git"
+  },
+  "keywords": [
+    "fireworks",
+    "simulation",
+    "canvas",
+    "typescript",
+    "webaudio",
+    "physics"
+  ],
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "~5.8.3",
