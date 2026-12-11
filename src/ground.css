@@ -1,0 +1,46 @@
+#ground[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--on);
+}
+
+.gmenu {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 184px;
+  padding: 4px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease), visibility 0s 0.15s;
+}
+.gmenu.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+
+.gitem {
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 8px 0 12px;
+}
+
+.idle .gmenu,
+.bare .gmenu {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gmenu {
+    transition: none;
+  }
+}
