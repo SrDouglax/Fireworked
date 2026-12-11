@@ -38,6 +38,8 @@ export class Engine {
   W = 0;
   H = 0;
   timeScale = 1;
+  // Quanto mais longe o observador, maior a distancia real de tudo, mas a altitude das bombas continua a mesma.
+  dist = 1;
   onTick?: (dt: number) => void;
   onInfo?: (text: string) => void;
 
@@ -80,7 +82,7 @@ export class Engine {
   get maxInch() {
     const byHeight = this.visibleHeight / (INCH_ALT + INCH_RADIUS);
     const byWidth = (this.halfWidth * 0.92) / INCH_RADIUS;
-    return clamp(Math.min(byHeight, byWidth), MIN_INCH, MAX_INCH);
+    return clamp(Math.min(byHeight, byWidth) * this.dist, MIN_INCH, MAX_INCH);
   }
 
   pan(x: number, z: number) {
@@ -171,12 +173,14 @@ export class Engine {
 
   fireAt(sx: number, sy: number, def: ShellDef, o?: { inch: number; pal: [number, number] | null }) {
     const w = this.world(sx, sy);
-    this.launch(w.x, REF_Z, o?.inch ? o.inch * INCH_ALT : w.y, def, o?.pal ?? undefined);
+    this.launch(w.x, REF_Z, o?.inch ? o.inch * INCH_ALT : w.y * this.dist, def, o?.pal ?? undefined);
   }
 
-  launch(X: number, Z: number, burstAlt: number, def: ShellDef, pal = pickPalette(def), o: LaunchOpts = {}) {
+  launch(nominalX: number, nominalZ: number, burstAlt: number, def: ShellDef, pal = pickPalette(def), o: LaunchOpts = {}) {
     const minInch = o.minInch ?? MIN_INCH;
-    const y0 = o.y0 ?? 0;
+    const X = nominalX * this.dist;
+    const Z = nominalZ * this.dist;
+    const y0 = (o.y0 ?? 0) * this.dist;
     const inch = clamp(burstAlt / INCH_ALT, minInch, this.maxInch);
     const alt = Math.max(burstAlt, INCH_ALT * minInch);
     const v0 = launchSpeed(alt, SHELL_DRAG);

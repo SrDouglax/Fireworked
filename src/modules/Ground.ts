@@ -367,9 +367,11 @@ export class GroundFx {
     const Z = spec.z ?? (jet ? rand(280, 340) : rand(290, 420));
     const lateral = (e.halfWidth * Z) / REF_Z;
     const X = clamp(spec.x ?? rand(-0.8, 0.8), -1.05, 1.05) * lateral;
-    if (spec.kind === "candle") return this.candle(spec, X, Z);
     if (spec.kind === "cake") return this.cake(spec, X, Z);
-    return this.jet(spec, X, Z);
+    // Cake passa por launch, que ja aplica a distancia. Jato e candle posicionam as proprias particulas.
+    const d = e.dist;
+    if (spec.kind === "candle") return this.candle(spec, X * d, Z * d);
+    return this.jet(spec, X * d, Z * d);
   }
 
   private jet(spec: GroundSpec, X: number, Z: number) {

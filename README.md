@@ -9,6 +9,7 @@ Simulador de fogos de artifício em TypeScript e Canvas 2D, sem dependências em
 - **Calibre.** A altitude do estouro cresce com o calibre (22 m por polegada) e o raio da esfera também (7,5 m por polegada). Tocar mais alto na tela dispara um calibre maior.
 - **Câmera.** Pinhole, a 350 m dos tubos, com perspectiva real. Bombas mais distantes ficam menores.
 - **Cor e queima.** Cada estrela acende, queima e esfria para laranja, como uma composição real. As caudas são faíscas que perdem velocidade rápido e ficam para trás.
+- **Distância.** O controle Distance afasta ou aproxima o observador. Tudo é posto mais longe em profundidade e em lateral, a altitude em metros não muda, então as bombas ficam menores e o som chega mais tarde e mais abafado. Os efeitos de solo e as bombas seguem a mesma regra.
 - **Cenário.** As bombas sobem sobre um lago, com a margem distante no horizonte. O reflexo é o próprio quadro espelhado abaixo do horizonte, em faixas finas com ondulação que cresce para perto de quem olha e brilho que some com a profundidade. É um reflexo comprimido na vertical (fator 0,55), não um espelho 1 para 1, para caber mais céu na água.
 - **Estrelas do fundo.** Giram em torno do polo celeste no ritmo real da Terra (15° por hora, uns 3 px em 10 minutos, quase imperceptível) e cintilam, que é o que de fato se vê mexer. A cintilação é maior perto do horizonte. De tempos em tempos cruza um meteoro esporádico, de 2 a 5 minutos entre eles. Seguem a câmera lenta.
 - **Visual.** Cada estrela é uma risca fina na direção do movimento, com um ponto pequeno na frente. Sem halos grandes nem névoa, que é o que denuncia efeito de computador.
@@ -45,6 +46,7 @@ O que é aproximação nos efeitos de solo. Nenhum desses sons foi calibrado em 
 | Show automático (começa desligado) | botão play | `A` |
 | Calibre da próxima bomba (Auto usa a altura do toque) | linha Size do seletor | `-` e `=` |
 | Cores da próxima bomba | linha Color do seletor | |
+| Distância do observador (175 m, 350 m, 700 m, 1 km) | linha Distance do seletor | |
 | Câmera lenta (o som também desacelera, ficando mais grave e atrasado) | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |

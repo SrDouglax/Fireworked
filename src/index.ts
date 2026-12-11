@@ -27,7 +27,7 @@ const sfx = new Sfx();
 sfx.enabled = read();
 const engine = new Engine(canvas, sfx);
 const show = new Show(engine);
-const options = new Options(document.getElementById("opts")!);
+const options = new Options(document.getElementById("opts")!, (d) => (engine.dist = d));
 
 const controls = new Controls(
   { shell: "random", auto: false, slow: false, sound: sfx.enabled },

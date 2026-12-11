@@ -6,6 +6,7 @@ export interface ShellOptions {
 }
 
 const SIZES = [0, 3, 4, 5, 6, 8, 10];
+const DISTANCES: [number, string][] = [[0.5, "175 m"], [1, "350 m"], [2, "700 m"], [3, "1 km"]];
 
 const hsl = (h: number, l = 62) => (h < 0 ? "hsl(0 0% 94%)" : `hsl(${h} 88% ${l}%)`);
 
@@ -13,13 +14,16 @@ const hsl = (h: number, l = 62) => (h < 0 ? "hsl(0 0% 94%)" : `hsl(${h} 88% ${l}
 export class Options {
   inch = 0;
   pal: [number, number] | null = null;
+  dist = 1;
+  private distBtns: HTMLButtonElement[] = [];
   private sizeBtns: HTMLButtonElement[] = [];
   private palBtns: HTMLButtonElement[] = [];
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, private onDist: (d: number) => void) {
     root.append(this.row("Size", SIZES.map((v) => this.sizeBtn(v)), this.sizeBtns));
     const pals: (HTMLButtonElement)[] = [this.palBtn(null), ...PALETTES.map((p) => this.palBtn(p))];
     root.append(this.row("Color", pals, this.palBtns));
+    root.append(this.row("Distance", DISTANCES.map(([v, l]) => this.distBtn(v, l)), this.distBtns));
     this.render();
     window.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -72,6 +76,21 @@ export class Options {
     return b;
   }
 
+  private distBtn(v: number, label: string) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "opt";
+    b.setAttribute("role", "radio");
+    b.dataset.v = String(v);
+    b.textContent = label;
+    b.addEventListener("click", () => {
+      this.dist = v;
+      this.onDist(v);
+      this.render();
+    });
+    return b;
+  }
+
   private setSize(v: number) {
     this.inch = v;
     this.render();
@@ -89,6 +108,7 @@ export class Options {
 
   private render() {
     for (const b of this.sizeBtns) b.setAttribute("aria-checked", String(Number(b.dataset.v) === this.inch));
+    for (const b of this.distBtns) b.setAttribute("aria-checked", String(Number(b.dataset.v) === this.dist));
     const pi = this.pal ? PALETTES.indexOf(this.pal) : -1;
     for (const b of this.palBtns) b.setAttribute("aria-checked", String(Number(b.dataset.v) === pi));
   }
