@@ -5,10 +5,11 @@ Simulador de fogos de artifício em TypeScript e Canvas 2D, sem dependências em
 ## Como a física funciona
 
 - **Subida do casco.** Arrasto quadrático e gravidade. A velocidade de saída é calculada para que o ápice caia na altitude pedida, e a espoleta estoura perto desse ponto. Um casco de 6" sobe uns 130 m em cerca de 5 s.
-- **Estrelas.** Cada estrela segue `a = g - k·|v|·v`, em 3D. A velocidade inicial é resolvida a partir de `r(t) = ln(1 + k·v0·t) / k`, para que a esfera atinja o raio certo ao fim de 1,25 s. Depois as estrelas ficam penduradas e caem pela velocidade terminal.
+- **Estrelas.** Cada estrela segue `a = g - k·|v|·v`, em 3D. A velocidade inicial é resolvida a partir de `r(t) = ln(1 + k·v0·t) / k`, para que a esfera atinja o raio certo no tempo de formação, que cresce com a raiz do raio (0,8 s num 3", 1,25 s num 6", 1,6 s num 10"). Depois as estrelas ficam penduradas e caem pela velocidade terminal.
 - **Calibre.** A altitude do estouro cresce com o calibre (22 m por polegada) e o raio da esfera também (7,5 m por polegada). Tocar mais alto na tela dispara um calibre maior.
 - **Câmera.** Pinhole, a 350 m dos tubos, com perspectiva real. Bombas mais distantes ficam menores.
 - **Cor e queima.** Cada estrela acende, queima e esfria para laranja, como uma composição real. As caudas são faíscas que perdem velocidade rápido e ficam para trás.
+- **Cenário.** As bombas sobem sobre um lago, com a margem distante no horizonte. O reflexo é o próprio quadro espelhado abaixo do horizonte, em faixas finas com ondulação que cresce para perto de quem olha e brilho que some com a profundidade. É um reflexo comprimido na vertical (fator 0,55), não um espelho 1 para 1, para caber mais céu na água.
 - **Visual.** Cada estrela é uma risca fina na direção do movimento, com um ponto pequeno na frente. Sem halos grandes nem névoa, que é o que denuncia efeito de computador.
 - **Som.** Sintetizado em tempo real, sem arquivos, e calibrado em gravações reais (veja abaixo). A força do estouro cresce com o calibre (cerca de 15 dB de 3 a 10 polegadas) e varia com o tipo de bomba. Chega com o atraso físico da distância (a 350 m são cerca de 1 s) e perde agudos com ela. O estouro vem em pulsos, com os primeiros ecos do relevo entre 0,23 e 0,37 s. O disparo do tubo, o pop da crossette e o estalo do crackle reaproveitam o mesmo pulso em outra velocidade. As estrelas também chiam enquanto queimam (o cintilante). A textura são estalos soltos de 4 a 11 ms (tom amortecido de 1,8 a 4,6 kHz com um pouco de ruído), sem leito contínuo, com amplitudes desiguais e a faixa de frequência tirada de trechos de chiado de gravações reais de fogos e volume cerca de 20 dB abaixo do estouro. Ainda é aproximação, calibrada em uma única gravação longa. Strobe e willow são as que mais chiam, e o som só aparece de perto porque o ar come os agudos com a distância.
 
@@ -76,4 +77,4 @@ As riscas são agrupadas por cor, alfa e espessura, e cada grupo vira um único 
 
 ## Aproximações assumidas
 
-A subida do casco é acelerada em 2x (`ASCENT_SPEEDUP` em `physics.ts`) para o toque não esperar uns 5 s pelo estouro. Troque por 1 para tempo real. O restante segue os tempos físicos.
+Tudo roda em tempo real, inclusive a subida do casco (uns 5 s num 6"). `ASCENT_SPEEDUP` em `physics.ts` aceita um fator maior que 1 para comprimir só a subida, se a espera incomodar.
