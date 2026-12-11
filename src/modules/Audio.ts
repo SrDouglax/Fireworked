@@ -173,9 +173,9 @@ export class Sfx {
     return buf;
   }
 
-  // Cintilar de estrelas que queimam. Um chiado suave e continuo (a soma de milhares de estalos
-  // minusculos) com estalos um pouco maiores por cima, de alguns ms e sem ataque seco. Estalo de 1 ms
-  // e muito agudo soa como papel amassado, entao a banda fica em 2 a 4 kHz e o ataque e amaciado.
+  // Cintilar de estrelas que queimam. Estalos soltos e curtos (tic tic tic), cada um um tom amortecido
+  // misturado com um pouco de ruido, sem leito continuo e sem ondulacao lenta. Leito suave com swell
+  // lembra mar, e clique seco de 1 ms em banda larga lembra papel amassado.
   private sizzleBuffer(): AudioBuffer {
     if (this.fizz) return this.fizz;
     const ctx = this.ctx!;
@@ -183,24 +183,20 @@ export class Sfx {
     const n = Math.floor(rate * 6);
     const buf = ctx.createBuffer(1, n, rate);
     const d = buf.getChannelData(0);
-    const a = Math.exp(-1 / (0.25 * rate));
-    const b = Math.sqrt(1 - a * a);
-    let slow = 0;
     for (let i = 0; i < n; i++) {
-      slow = a * slow + b * (Math.random() * 2 - 1) * 1.7;
-      d[i] = (Math.random() * 2 - 1) * Math.exp(0.35 * slow);
-      if (Math.random() < (60 * Math.exp(0.5 * slow)) / rate) {
-        const amp = 2.5 * Math.exp(0.5 * gauss());
-        const len = Math.floor(rate * rand(0.004, 0.012));
+      if (Math.random() < 45 / rate) {
+        const amp = Math.exp(0.8 * gauss());
+        const len = Math.floor(rate * rand(0.004, 0.011));
+        const w = (2 * Math.PI * rand(1800, 4600)) / rate;
+        const ph = rand(0, 6.28);
         for (let k = 0; k < len && i + k < n; k++) {
-          d[i + k] += amp * Math.min(1, k / (rate * 0.0008)) * Math.exp((-5 * k) / len) * (Math.random() * 2 - 1);
+          const env = Math.min(1, k / (rate * 0.0004)) * Math.exp((-6 * k) / len);
+          d[i + k] += amp * env * (0.7 * Math.sin(w * k + ph) + 0.5 * (Math.random() * 2 - 1));
         }
       }
     }
-    biquad(d, "hp", 1800, rate);
-    biquad(d, "hp", 1800, rate);
-    biquad(d, "lp", 3800, rate);
-    biquad(d, "lp", 3800, rate);
+    biquad(d, "hp", 1500, rate);
+    biquad(d, "lp", 6000, rate);
     let sum = 0;
     for (let i = 0; i < n; i++) sum += d[i] * d[i];
     const norm = 0.05 / (Math.sqrt(sum / n) + 1e-9);
