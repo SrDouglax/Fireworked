@@ -1,5 +1,6 @@
 import { Controls } from "./modules/Controls";
 import { Engine } from "./modules/Engine";
+import { GroundControls } from "./modules/GroundControls";
 import { Show } from "./modules/Show";
 import { Sfx } from "./modules/Audio";
 import "./style.css";
@@ -47,6 +48,8 @@ const controls = new Controls(
     },
   }
 );
+
+new GroundControls(engine, { unlock: () => sfx.unlock(), info: (text) => controls.setInfo(text) });
 
 engine.onTick = (dt) => show.update(dt);
 engine.onInfo = (text) => controls.setInfo(text);
