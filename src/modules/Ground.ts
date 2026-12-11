@@ -309,7 +309,8 @@ class Jet implements Effect {
     if (t >= this.dur) return false;
 
     const env = smooth(Math.min(1, t / RAMP)) * smooth(Math.min(1, (this.dur - t) / TAPER));
-    if (p.crowded) return true;
+    // As caudas das bombas param em 75% do pool. Os jatos seguem ate 92%, para a fonte nao apagar no finale.
+    if (p.n > p.cap * 0.92) return true;
     this.acc += this.style.rate * Math.sqrt(this.height / 6) * env * dt * p.quality;
     // O jato respira um pouco, como a pressao da carga.
     const H = this.height * (0.45 + 0.55 * env) * (1 + 0.07 * Math.sin(t * 9 + this.phase));
