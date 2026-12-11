@@ -1,5 +1,7 @@
 # Fireworked
 
+![Um show no lago, com bombas, fontes e o reflexo na água](docs/demo.gif)
+
 Simulador de fogos de artifício em TypeScript e Canvas 2D, sem dependências em runtime. A ideia é reproduzir a dinâmica real de uma queima, em metros e segundos, em vez de só desenhar partículas bonitas.
 
 ## Como a física funciona
@@ -42,11 +44,11 @@ O que é aproximação nos efeitos de solo. Nenhum desses sons foi calibrado em 
 | Ação | Mouse ou toque | Teclado |
 | --- | --- | --- |
 | Lançar uma bomba onde tocar | clique ou toque | |
-| Tipo de bomba | seletor da barra, que abre uma grade com prévia de cada bomba | `1` a `9` e `Q W E R T Y U`, `0` aleatório, `[` e `]` ciclam |
+| Tipo de bomba | seletor da barra, que abre uma grade de ícones com prévia viva da bomba sob o cursor | `1` a `9` e `Q W E R T Y U`, `0` aleatório, `[` e `]` ciclam |
 | Show automático (começa desligado) | botão play | `A` |
-| Calibre da próxima bomba (Auto usa a altura do toque) | linha Size do seletor | `-` e `=` |
-| Cores da próxima bomba | linha Color do seletor | |
-| Distância do observador (175 m, 350 m, 700 m, 1 km) | linha Distance do seletor | |
+| Calibre da próxima bomba (Auto usa a altura do toque) | botão de ajustes, linha Size | `-` e `=` |
+| Cores da próxima bomba | botão de ajustes, linha Color | |
+| Distância do observador (175 m, 350 m, 700 m, 1 km) | botão de ajustes, linha Distance | |
 | Câmera lenta (o som também desacelera, ficando mais grave e atrasado) | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |

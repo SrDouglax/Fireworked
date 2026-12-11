@@ -48,6 +48,7 @@ export class Controls {
       b.className = "chip";
       b.setAttribute("role", "radio");
       b.setAttribute("aria-label", `${name}. ${blurb}`);
+      b.title = `${name} (${key.toUpperCase()})`;
       b.dataset.shell = id;
       b.innerHTML = `<span class="mini" style="color:${dot}">${miniature(id)}</span><span>${name}</span><span class="key" aria-hidden="true">${key.toUpperCase()}</span>`;
       b.addEventListener("pointerdown", (e) => (this.touch = e.pointerType !== "mouse"));

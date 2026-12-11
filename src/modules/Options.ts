@@ -28,7 +28,23 @@ export class Options {
     window.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "-" || e.key === "=" || e.key === "+") this.step(e.key === "-" ? -1 : 1);
+      else if (e.key === "Escape" && this.open) this.toggle(false);
     });
+    const btn = document.getElementById("tune")!;
+    btn.addEventListener("click", () => this.toggle(!this.open));
+    window.addEventListener("pointerdown", (e) => {
+      if (this.open && !(e.target as Element).closest("#tune-pop, #tune")) this.toggle(false);
+    });
+  }
+
+  private open = false;
+
+  private toggle(on: boolean) {
+    this.open = on;
+    const pop = document.getElementById("tune-pop")!;
+    pop.classList.toggle("open", on);
+    pop.setAttribute("aria-hidden", String(!on));
+    document.getElementById("tune")!.setAttribute("aria-expanded", String(on));
   }
 
   get value(): ShellOptions {

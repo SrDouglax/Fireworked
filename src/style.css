@@ -132,19 +132,13 @@ button:focus-visible {
 
 .chip {
   position: relative;
-  flex-direction: column;
-  gap: 4px;
   min-width: 0;
-  height: 60px;
-  padding: 6px 4px;
-  font-size: 12px;
-  line-height: 16px;
+  height: 40px;
+  padding: 0;
 }
-.chip > span:last-of-type {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.chip > span:not(.mini),
+.chip .key {
+  display: none;
 }
 .chip[aria-checked="true"] {
   background: var(--on);
@@ -218,6 +212,7 @@ button:focus-visible {
   bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
   margin: 0 auto;
   display: flex;
+  flex-direction: column;
   gap: 12px;
   width: fit-content;
   max-width: calc(100vw - 16px);
@@ -244,15 +239,25 @@ button:focus-visible {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, 88px);
-  grid-auto-rows: 60px;
+  grid-template-columns: repeat(9, 40px);
+  grid-auto-rows: 40px;
   gap: 4px;
   align-content: start;
 }
 .card {
   flex: none;
-  width: 192px;
-  padding: 0 0 4px;
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 12px;
+  width: auto;
+  padding: 0;
+}
+.card canvas {
+  grid-row: 1 / 3;
+}
+.card-head {
+  margin-top: 4px;
 }
 
 .card canvas {
@@ -337,31 +342,24 @@ kbd {
   cursor: none;
 }
 
-@media (max-width: 760px) {
-  .pop {
-    flex-direction: column;
-    width: calc(100vw - 16px);
-  }
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .card {
-    display: grid;
-    grid-template-columns: 192px 1fr;
-    grid-template-rows: auto 1fr;
-    column-gap: 12px;
-    width: auto;
-  }
-  .card canvas {
-    grid-row: 1 / 3;
-  }
-  .card-head {
-    margin-top: 4px;
-  }
-}
 @media (max-width: 520px) {
   #picker-name {
     display: none;
+  }
+}
+@media (max-width: 440px) {
+  .pop {
+    width: calc(100vw - 16px);
+  }
+  .grid {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+  .card {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+  .card canvas {
+    width: 160px;
+    height: 107px;
   }
 }
 @media (max-height: 560px) {
@@ -382,18 +380,11 @@ kbd {
   }
 }
 
-.col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
 .opts {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 4px 2px;
-  border-top: 1px solid var(--line);
+  gap: 8px;
+  padding: 4px;
 }
 .opt-row {
   display: flex;
