@@ -1,13 +1,13 @@
-import { INCH_ALT, MIN_TUBE_INCH, REF_Z, clamp, rand, speedForRadius } from "../physics";
+import { G, INCH_ALT, MIN_TUBE_INCH, REF_Z, apexTime, clamp, launchSpeed, rand, speedForRadius } from "../physics";
 import type { Sfx } from "./Audio";
 import type { Engine } from "./Engine";
-import { FLAG_CRACKLE, type Particles } from "./Particles";
+import { FLAG_CRACKLE, FLAG_HOLD, type Particles } from "./Particles";
 import { PALETTES, type BurstContext, type ShellDef, type ShellId } from "./Shells";
 import { EMBER, colorOf } from "./Sprites";
 
 type Pal = [number, number];
 
-export type GroundKind = "cake";
+export type GroundKind = "cake" | "candle";
 export type CakePattern = "fanLeft" | "fanRight" | "v" | "line" | "random";
 
 export interface GroundSpec {
@@ -77,6 +77,9 @@ function bloom(c: BurstContext, o: Bloom) {
     });
   }
 }
+
+// Abertura de uma bola de roman candle. Poucas estrelas e raio de uns 5 m.
+const OPEN: Bloom = { base: 10, per: 6, k: 0.03, life: [1.0, 1.5], size: 1.3 };
 
 const small = (id: ShellId, name: string, o: Bloom): ShellDef => ({ id, name, dot: "", weight: 0, blurb: "", burst: (c) => bloom(c, o) });
 
@@ -163,6 +166,81 @@ class Cake implements Effect {
   }
 }
 
+// Arrasto das bolas de estrela, por metro. Sao pesadas e perdem pouca velocidade, por isso mais baixo que o das bombas.
+const BALL_DRAG = 0.012;
+
+interface Ball {
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  t: number; fuse: number;
+  hue: number; hue2: number;
+}
+
+// Roman candle. Um tubo longo que expele bolas de estrela, uma de cada vez, com um intervalo irregular.
+// A bola sobe em arco com cauda de faiscas. Algumas so queimam ate cair, outras abrem uma bolinha de estrelas.
+class Candle implements Effect {
+  private i = 0;
+  private t = 0;
+  private next = rand(0.1, 0.4);
+  private opening: Ball[] = [];
+
+  constructor(private env: Env, private X: number, private Z: number, private n: number, private lean: number, private pal: Pal) {}
+
+  update(dt: number) {
+    this.t += dt;
+    while (this.i < this.n && this.t >= this.next) {
+      this.fire(this.i++);
+      this.next += rand(0.4, 1.0);
+    }
+    for (let j = this.opening.length - 1; j >= 0; j--) {
+      const b = this.opening[j];
+      const drag = BALL_DRAG * Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
+      b.vx -= b.vx * drag * dt;
+      b.vy -= b.vy * drag * dt + G * dt;
+      b.vz -= b.vz * drag * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      b.t += dt;
+      if (b.t >= b.fuse) {
+        this.open(b);
+        this.opening.splice(j, 1);
+      }
+    }
+    return this.i < this.n || this.opening.length > 0;
+  }
+
+  private fire(i: number) {
+    const { e, p } = this.env;
+    const X = this.X + rand(-0.3, 0.3);
+    const y = e.groundY(X, this.Z);
+    const v0 = launchSpeed(rand(30, 55), BALL_DRAG);
+    const lean = Math.tan(this.lean + rand(-0.06, 0.06));
+    const vx = v0 * lean;
+    const vz = v0 * rand(-0.03, 0.03);
+    const rise = apexTime(v0, BALL_DRAG);
+    const hue = this.pal[i % 2];
+    const opens = Math.random() < 0.4;
+    const fuse = rise * rand(0.93, 1);
+    p.spawn({
+      x: X, y, z: this.Z, vx, vy: v0, vz,
+      life: opens ? fuse : rise + rand(0.5, 1.2),
+      size: 2.1, k: BALL_DRAG, c0: colorOf(hue), c1: EMBER,
+      flags: opens ? FLAG_HOLD : 0, emit: 0.03, tail: 2,
+    });
+    if (opens) this.opening.push({ x: X, y, z: this.Z, vx, vy: v0, vz, t: 0, fuse, hue, hue2: this.pal[1 - (i % 2)] });
+    e.flash(X, y + 2, this.Z, 30, 3, 0.3);
+    this.env.sfx.mortar(e.pan(X, this.Z), Math.hypot(X, y, this.Z), 1);
+  }
+
+  private open(b: Ball) {
+    const { e, p, sfx } = this.env;
+    bloom({ p, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, inch: 1, R: rand(4.5, 6.5), hue: b.hue, hue2: b.hue2 }, OPEN);
+    e.flash(b.x, b.y, b.z, b.hue < 0 ? 45 : b.hue, 7, 0.25, 0.3);
+    sfx.pop(e.pan(b.x, b.z), Math.hypot(b.x, b.y, b.z));
+  }
+}
+
 // Efeitos de solo e baterias. Vivem no mesmo pool de particulas e no mesmo relogio do motor, entao
 // obedecem ao teto de particulas, a qualidade adaptativa e a camera lenta sem tratamento especial.
 export class GroundFx {
@@ -184,7 +262,14 @@ export class GroundFx {
     const Z = spec.z ?? rand(290, 420);
     const lateral = (e.halfWidth * Z) / REF_Z;
     const X = clamp(spec.x ?? rand(-0.8, 0.8), -1.05, 1.05) * lateral;
-    return this.cake(spec, X, Z);
+    return spec.kind === "candle" ? this.candle(spec, X, Z) : this.cake(spec, X, Z);
+  }
+
+  private candle(spec: GroundSpec, X: number, Z: number) {
+    const n = Math.round(rand(8, 14));
+    const lean = rand(-0.12, 0.12);
+    this.live.push(new Candle(this.env, X, Z, n, lean, spec.pal ?? pickOf(PALETTES)));
+    return `Roman candle, ${n} balls`;
   }
 
   private cake(spec: GroundSpec, X: number, Z: number) {
