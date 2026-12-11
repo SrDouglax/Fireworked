@@ -27,9 +27,12 @@ const engine = new Engine(canvas, sfx);
 const show = new Show(engine);
 
 const controls = new Controls(
-  { shell: "random", auto: true, slow: false, sound: sfx.enabled },
+  { shell: "random", auto: false, slow: false, sound: sfx.enabled },
   {
-    auto: (on) => (show.enabled = on),
+    auto: (on) => {
+      show.enabled = on;
+      if (on) show.restart();
+    },
     slow: (on) => (engine.timeScale = on ? 0.3 : 1),
     sound: (on) => {
       sfx.setEnabled(on);

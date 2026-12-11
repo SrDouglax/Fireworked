@@ -1,8 +1,17 @@
 import { INCH_ALT, REF_Z, rand } from "../physics";
 import type { Engine } from "./Engine";
-import { SHELL_BY_ID, pickShell } from "./Shells";
+import { PALETTES, SHELL_BY_ID, pickShell, type ShellId } from "./Shells";
 
-// Calibres tipicos de um show. Os pequenos aparecem mais, os grandes sao raros.
+type Pal = [number, number];
+interface Shot {
+  at?: number;
+  inch: number;
+  id?: ShellId;
+  pal?: Pal;
+  x?: number;
+  z?: number;
+}
+
 const CALIBERS: [number, number][] = [[3, 0.16], [4, 0.22], [5, 0.2], [6, 0.24], [8, 0.14], [10, 0.04]];
 
 function pickInch(max: number) {
@@ -16,46 +25,160 @@ function pickInch(max: number) {
   return pool[0]?.[0] ?? 3;
 }
 
+const pickOf = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+const palette = (): Pal => pickOf(PALETTES);
+const line = (n: number, from: number, to: number) => Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - 1));
+
+// Um show de verdade tem atos. Cada um tem um desenho proprio e eles se alternam, com respiro entre eles,
+// ate o gran finale. Depois da pausa o roteiro recomeca.
 export class Show {
-  enabled = true;
-  private wait = 1.2;
+  enabled = false;
+  private wait = 0.8;
+  private acts = 0;
+  private last = "";
 
   constructor(private engine: Engine) {}
 
-  private shoot(inch: number, x?: number, z?: number, id?: string) {
+  restart() {
+    this.wait = 0.8;
+    this.acts = 0;
+    this.last = "";
+  }
+
+  private shoot(s: Shot) {
     const e = this.engine;
-    const def = id ? SHELL_BY_ID[id as keyof typeof SHELL_BY_ID] : pickShell();
-    const depth = z ?? rand(300, 460);
-    const lateral = (e.halfWidth * depth) / REF_Z;
-    const X = x ?? rand(-0.85, 0.85) * lateral;
-    e.launch(X, depth, inch * INCH_ALT * rand(0.92, 1.08), def);
+    const go = () => {
+      const def = s.id ? SHELL_BY_ID[s.id] : pickShell();
+      const depth = s.z ?? rand(300, 460);
+      const lateral = (e.halfWidth * depth) / REF_Z;
+      const X = (s.x ?? rand(-0.85, 0.85)) * lateral;
+      const inch = Math.min(s.inch, e.maxInch);
+      e.launch(X, depth, inch * INCH_ALT * rand(0.94, 1.06), def, s.pal ?? undefined);
+    };
+    if (s.at) e.schedule(s.at, go);
+    else go();
+  }
+
+  private fire(shots: Shot[]) {
+    for (const s of shots) this.shoot(s);
+  }
+
+  private small() {
+    return Math.min(4, this.engine.maxInch);
+  }
+
+  private mid() {
+    return Math.min(5 + Math.round(Math.random()), this.engine.maxInch);
+  }
+
+  private big() {
+    return Math.min(8, this.engine.maxInch);
+  }
+
+  private ACTS: Record<string, () => number> = {
+    // Poucas bombas pequenas e espacadas, para o olho se acostumar.
+    abertura: () => {
+      const n = 4;
+      this.fire(Array.from({ length: n }, (_, i) => ({ at: i * 1.1, inch: this.small(), id: pickOf<ShellId>(["peony", "mum", "peony"]), pal: palette() })));
+      return n * 1.1 + 2;
+    },
+    // Uma linha de bombas iguais, da esquerda para a direita (ou ao contrario), mudando de cor a cada tiro.
+    varredura: () => {
+      const n = 9 + Math.floor(Math.random() * 4);
+      const xs = line(n, -0.85, 0.85);
+      if (Math.random() < 0.5) xs.reverse();
+      const id = pickOf<ShellId>(["peony", "mum", "ring"]);
+      const start = Math.floor(Math.random() * PALETTES.length);
+      this.fire(xs.map((x, i) => ({ at: i * 0.27, x, inch: this.mid(), id, pal: PALETTES[(start + i) % PALETTES.length], z: 380 })));
+      return n * 0.27 + 2.5;
+    },
+    // Pares simetricos que se abrem do centro para as bordas ou se fecham das bordas para o centro.
+    espelho: () => {
+      const n = 4;
+      const fs = line(n, 0.1, 0.8);
+      if (Math.random() < 0.5) fs.reverse();
+      const id = pickOf<ShellId>(["peony", "mum", "crossette", "ring"]);
+      const pal = palette();
+      this.fire(fs.flatMap((f, i) => [-f, f].map((x) => ({ at: i * 0.75, x, inch: this.mid() + 1, id, pal, z: 370 }))));
+      return n * 0.75 + 3;
+    },
+    // Cortina dourada de willow e palm lado a lado, com crackle por cima na descida.
+    cortina: () => {
+      const xs = line(7, -0.8, 0.8);
+      const id: ShellId = Math.random() < 0.65 ? "willow" : "palm";
+      this.fire(xs.map((x, i) => ({ at: i * 0.1, x, inch: this.big(), id, z: 400 })));
+      this.fire([-0.4, 0, 0.4].map((x, i) => ({ at: 2.2 + i * 0.25, x, inch: this.mid(), id: "crackle" as ShellId, z: 340 })));
+      return 8;
+    },
+    // Uma bomba grande e figurada sozinha, e silencio depois para ela respirar.
+    destaque: () => {
+      const id = pickOf<ShellId>(["heart", "ring", "palm", "mum", "willow"]);
+      this.fire([{ inch: Math.min(10, this.engine.maxInch), id, x: rand(-0.3, 0.3), z: 380 }]);
+      return 6.5;
+    },
+    // Rajada de strobe e crackle, estalando de todos os lados.
+    brilho: () => {
+      const n = 12;
+      this.fire(Array.from({ length: n }, (_, i) => ({ at: i * 0.22 + rand(0, 0.1), inch: this.mid(), id: i % 3 === 0 ? ("crackle" as ShellId) : ("strobe" as ShellId) })));
+      return n * 0.22 + 4;
+    },
+    // Tema de cor: varios tipos diferentes numa mesma paleta, em posicoes aleatorias.
+    tema: () => {
+      const pal = palette();
+      const n = 9;
+      const ids: ShellId[] = ["peony", "mum", "ring", "crossette", "peony", "mum", "ring", "crossette", "mum"];
+      this.fire(ids.slice(0, n).map((id, i) => ({ at: i * 0.55, inch: this.mid(), id, pal })));
+      return n * 0.55 + 3;
+    },
+    // Crescendo: calibres sobem a cada tiro e termina com uma bomba grande no centro.
+    crescendo: () => {
+      const inches = [3, 3, 4, 4, 5, 6, 6];
+      const pal = palette();
+      const max = this.engine.maxInch;
+      this.fire(inches.map((inch, i) => ({ at: i * 0.5, inch: Math.min(inch, max), id: pickOf<ShellId>(["peony", "mum"]), pal, x: (i % 2 ? 1 : -1) * rand(0.15, 0.6) })));
+      this.fire([{ at: inches.length * 0.5 + 0.8, inch: Math.min(9, max), id: "mum", pal, x: 0, z: 380 }]);
+      return inches.length * 0.5 + 5;
+    },
+  };
+
+  private next(): number {
+    if (this.acts === 0) {
+      this.acts = 1;
+      this.last = "abertura";
+      return this.ACTS.abertura() + 1.2;
+    }
+    if (this.acts >= 7) {
+      this.acts = 0;
+      this.last = "";
+      return this.finale() + rand(8, 11);
+    }
+    const names = Object.keys(this.ACTS).filter((k) => k !== "abertura" && k !== this.last);
+    const name = pickOf(names);
+    this.last = name;
+    this.acts++;
+    return this.ACTS[name]() + rand(0.6, 1.6);
   }
 
   update(dt: number) {
     if (!this.enabled) return;
     this.wait -= dt;
     if (this.wait > 0) return;
-    const e = this.engine;
-    const inch = pickInch(e.maxInch);
-    if (Math.random() < 0.14) {
-      const x = rand(-0.6, 0.6) * e.halfWidth;
-      const n = Math.round(rand(2, 4));
-      for (let i = 0; i < n; i++) {
-        e.schedule(i * 0.32, () => this.shoot(Math.max(3, inch - 1), x + (i - n / 2) * 22, 350));
-      }
-      this.wait = rand(3, 5);
-    } else {
-      this.shoot(inch);
-      this.wait = rand(0.9, 2.6);
-    }
+    this.wait = this.next();
   }
 
-  // Encerramento. Uma saraivada de calibres variados e, no fim, a bomba maior.
-  finale() {
+  // Encerramento em tres tempos. Varredura de mums, chuva densa de bombas e uma cortina dourada que
+  // abre caminho para a maior bomba no centro. Devolve a duracao em segundos.
+  finale(): number {
     const e = this.engine;
-    for (let i = 0; i < 20; i++) {
-      e.schedule(i * 0.17 + rand(0, 0.12), () => this.shoot(pickInch(Math.min(8, e.maxInch))));
+    const sweepStart = Math.random() < 0.5;
+    const xs = line(14, -0.85, 0.85);
+    if (!sweepStart) xs.reverse();
+    this.fire(xs.map((x, i) => ({ at: i * 0.18, x, inch: this.mid(), id: "mum" as ShellId, pal: PALETTES[i % PALETTES.length], z: 380 })));
+    for (let i = 0; i < 26; i++) {
+      this.fire([{ at: 3 + i * 0.13 + rand(0, 0.1), inch: pickInch(Math.min(8, e.maxInch)) }]);
     }
-    e.schedule(4.2, () => this.shoot(Math.min(10, e.maxInch), 0, 380, Math.random() < 0.5 ? "peony" : "mum"));
+    this.fire(line(7, -0.8, 0.8).map((x, i) => ({ at: 6.8 + i * 0.08, x, inch: this.big(), id: "willow" as ShellId, z: 400 })));
+    this.fire([{ at: 8.6, inch: Math.min(10, e.maxInch), id: Math.random() < 0.5 ? "peony" : "mum", x: 0, z: 380 }]);
+    return 12;
   }
 }

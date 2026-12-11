@@ -22,12 +22,14 @@ Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (co
 | --- | --- | --- |
 | Lançar uma bomba onde tocar | clique ou toque | |
 | Tipo de bomba | chips da barra | `1` a `9`, `0` aleatório |
-| Show automático | botão play | `A` |
+| Show automático (começa desligado) | botão play | `A` |
 | Câmera lenta | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |
 | Tela cheia | botão de cantos | `F` |
 | Esconder a barra | | `H` |
+
+O show automático é um roteiro de atos que se alternam, com pausa entre eles. Tem abertura, varredura de lado a lado com troca de cor, pares em espelho, cortina de willow e palm, destaque de uma bomba figurada, rajada de strobe e crackle, tema de cor e crescendo. Depois de alguns atos vem o grande final e o roteiro recomeça.
 
 A barra some sozinha depois de alguns segundos parados. Com `prefers-reduced-motion`, o clarão das explosões e o piscar das estrelas ficam bem mais suaves.
 
