@@ -80,6 +80,19 @@ const shapes: Record<ShellId | "random", () => string> = {
       return `<path d="M${C} 5Q${f(C + k * 1.7)} 3 ${f(ex)} ${f(ey)}" stroke="currentColor" stroke-width="1" stroke-linecap="round" fill="none" opacity="${o}"/>` + dot(ex, ey, 0.9, o);
     }).join("") + dot(C, 5, 1.5),
 
+  dahlia: () =>
+    around(6, (a) => {
+      const tip = (d: number, r: number) => polar(C, C, a + d, r);
+      return line(...tip(-0.2, 4), ...tip(-0.24, 8.6), 1.4) + line(...tip(0, 4), ...tip(0, 10.4), 1.4) + line(...tip(0.2, 4), ...tip(0.24, 8.6), 1.4) + dot(...tip(0, 10.4), 1.3);
+    }),
+
+  horsetail: () =>
+    Array.from({ length: 7 }, (_, i) => {
+      const k = i - 3;
+      const ex = C + k * 3.7, ey = 15 + Math.abs(k) * 1.6;
+      return `<path d="M${C} 23Q${f(C + k * 2.2)} 0 ${f(ex)} ${f(ey)}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="${0.6 + 0.4 * (1 - Math.abs(k) / 4)}"/>` + dot(ex, ey, 1.2);
+    }).join(""),
+
   random: () =>
     around(6, (a) => line(...polar(9, 10, a, 2), ...polar(9, 10, a, 5.5), 1.3)) +
     around(8, (a) => dot(...polar(19, 10, a, 4.2), 1)) +
