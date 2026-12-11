@@ -27,6 +27,14 @@ const SIZZLE: Record<string, [number, number]> = {
   change: [0.3, 3.2], pistil: [0.2, 2.8], brocade: [0.65, 6.2], dahlia: [0.4, 2.8], horsetail: [0.55, 4.8], whistle: [0.2, 2.2],
 };
 
+export type BurnKind = "fountain" | "gerb";
+
+// Som de um efeito de solo aceso. Cada efeito toca uma unica voz em laco e a para ao fim.
+export interface BurnVoice {
+  rate(ts: number): void;
+  stop(fade: number): void;
+}
+
 // Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
 function gauss() {
   return Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(2 * Math.PI * Math.random());
@@ -61,6 +69,7 @@ export class Sfx {
   private reverb!: GainNode;
   private pool: AudioBuffer[] = [];
   private fizz: AudioBuffer | null = null;
+  private burns: Partial<Record<BurnKind, AudioBuffer>> = {};
   private voices = 0;
   enabled = true;
   timeScale = 1;
@@ -215,7 +224,7 @@ export class Sfx {
   // Chiado agudo enquanto as estrelas queimam. Some com a distancia bem mais rapido que o estouro,
   // porque o ar come o agudo, entao so aparece de perto e nas bombas que mais chiam.
   sizzle(pan: number, dist: number, inch: number, shell: string) {
-    if (!this.ready) return;
+    if (!this.ready || this.voices > 40) return;
     const spec = SIZZLE[shell];
     if (!spec) return;
     const ctx = this.ctx!;
@@ -237,6 +246,98 @@ export class Sfx {
     src.start(t, Math.random() * 0.5, secs + 0.6);
     this.voices++;
     src.onended = () => this.voices--;
+  }
+
+  // Chiado de queima continuo de uma fonte ou gerb, em laco de 4 s. E ruido filtrado com uma oscilacao
+  // lenta de amplitude, como o fluxo irregular das faiscas. O gerb e um jato pressurizado, entao ganha um
+  // rumor grave. A fonte ganha estalinhos esparsos. Nao ha gravacao de referencia aqui, e aproximacao.
+  private burnBuffer(kind: BurnKind): AudioBuffer {
+    const known = this.burns[kind];
+    if (known) return known;
+    const ctx = this.ctx!;
+    const rate = ctx.sampleRate;
+    const n = Math.floor(rate * 4);
+    const fade = Math.floor(rate * 0.25);
+    const total = n + fade;
+    const rms = (a: Float32Array) => Math.sqrt(a.reduce((t, v) => t + v * v, 0) / a.length) + 1e-9;
+    const noise = (lo: number, hi: number) => {
+      const a = new Float32Array(total);
+      for (let i = 0; i < total; i++) a[i] = Math.random() * 2 - 1;
+      biquad(a, "hp", lo, rate);
+      biquad(a, "lp", hi, rate);
+      const g = 1 / rms(a);
+      for (let i = 0; i < total; i++) a[i] *= g;
+      return a;
+    };
+
+    const gerb = kind === "gerb";
+    const hiss = noise(gerb ? 900 : 1800, gerb ? 7000 : 9000);
+    const rumble = gerb ? noise(120, 700) : null;
+    const flutter = noise(4, 30);
+    const d = new Float32Array(total);
+    for (let i = 0; i < total; i++) d[i] = (hiss[i] + (rumble ? 0.6 * rumble[i] : 0)) * Math.max(0.2, 1 + 0.22 * flutter[i]);
+
+    if (!gerb) {
+      for (let i = 0; i < total; i++) {
+        if (Math.random() < 11 / rate) {
+          const amp = 2.5 * Math.exp(0.6 * gauss());
+          const len = Math.floor(rate * rand(0.0008, 0.0025));
+          for (let k = 0; k < len && i + k < total; k++) d[i + k] += amp * (Math.random() * 2 - 1) * Math.exp((-5 * k) / len);
+        }
+      }
+    }
+
+    // Laco sem emenda. O fim se mistura com um trecho extra e a ultima amostra continua na primeira.
+    const buf = ctx.createBuffer(1, n, rate);
+    const out = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const w = i < fade ? (i / fade) * (Math.PI / 2) : Math.PI / 2;
+      out[i] = i < fade ? d[i] * Math.sin(w) + d[n + i] * Math.cos(w) : d[i];
+    }
+    const g = 0.1 / rms(out);
+    for (let i = 0; i < n; i++) out[i] = Math.max(-1, Math.min(1, out[i] * g));
+    this.burns[kind] = buf;
+    return buf;
+  }
+
+  // Fonte ou gerb queimando. Como o chiado das estrelas, perde os agudos com a distancia mais rapido
+  // que o estouro. Segue a camera lenta, entao mudar timeScale no meio da queima ajusta a voz.
+  burn(kind: BurnKind, pan: number, dist: number, strength: number): BurnVoice | null {
+    if (!this.ready) return null;
+    const ctx = this.ctx!;
+    const ts = this.timeScale;
+    const delay = dist / SOUND_SPEED;
+    const t = ctx.currentTime + delay / ts;
+    const src = ctx.createBufferSource();
+    src.buffer = this.burnBuffer(kind);
+    src.loop = true;
+    src.playbackRate.value = ts;
+
+    const air = ctx.createBiquadFilter();
+    air.type = "lowpass";
+    air.frequency.value = Math.min(9000, 16000 / (1 + dist / 120));
+    air.Q.value = 0.5;
+
+    const level = (0.22 * strength) / (1 + dist / 90);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.5 / ts);
+    const p = ctx.createStereoPanner();
+    p.pan.value = clamp(pan, -1, 1);
+    src.connect(air).connect(g).connect(p).connect(this.bus);
+    src.start(t, Math.random() * 3);
+    this.voices++;
+    src.onended = () => this.voices--;
+
+    return {
+      rate: (v) => src.playbackRate.setTargetAtTime(v, ctx.currentTime, 0.05),
+      stop: (fade) => {
+        // O fim chega depois do atraso da distancia, como o comeco.
+        const at = Math.max(t + 0.5 / ts, ctx.currentTime + delay / this.timeScale);
+        g.gain.setTargetAtTime(0, at, (fade * 0.3) / this.timeScale);
+        src.stop(at + (fade * 2) / this.timeScale);
+      },
+    };
   }
 
   private get ready() {
@@ -305,6 +406,12 @@ export class Sfx {
     if (shell === "salute") return this.report(pan, dist, inch);
     const rate = clamp(Math.pow(6 / inch, 0.35), 0.72, 1.35);
     const dry = 0.8 * clamp(Math.pow(inch / 6, 1.3), 0.1, 2.2) * (BURST_GAIN[shell] ?? 1) * rand(0.75, 1.3);
+    // Carga pequena tem cauda curta. Um pulso e um eco bastam e poupam vozes quando uma bateria atira rapido.
+    if (inch < 2.5) {
+      this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.5, delay: rand(0, 0.02), length: 1.1, cut: 4200 });
+      this.play({ rate: rate * rand(0.75, 1), pan, dist, dry: 0.4 * dry, wet: 0.2, delay: rand(0.045, 0.13), length: 0.18, cut: 2800 });
+      return;
+    }
     this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.6, delay: rand(0, 0.02), cut: 4200 });
     // Nas gravacoes o estouro nao e um golpe so. Vem em pulsos (a carga, a ignicao das estrelas)
     // e o primeiro eco volta entre 0,23 e 0,37 s. Sao copias menores, em outra velocidade.

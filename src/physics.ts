@@ -8,6 +8,8 @@ export const CAM_HEIGHT = 1.7;
 export const INCH_ALT = 22;
 export const INCH_RADIUS = 7.5;
 export const MIN_INCH = 3;
+// Calibre minimo das bombas de tubo (cakes e roman candles). Um tiro de 1" sobe uns 22 m.
+export const MIN_TUBE_INCH = 1;
 export const MAX_INCH = 12;
 
 // Arrasto quadratico do casco subindo, por metro. Com ele a subida de um casco de 6" leva uns 5 s.

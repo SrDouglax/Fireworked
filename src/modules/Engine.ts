@@ -3,6 +3,7 @@ import {
   apexTime, clamp, launchSpeed, rand,
 } from "../physics";
 import { Sfx } from "./Audio";
+import { GroundFx } from "./Ground";
 import { Particles, type Camera } from "./Particles";
 import { pickPalette, type ShellDef } from "./Shells";
 import { EMBER, TAIL, flashId, spriteAt, GOLD } from "./Sprites";
@@ -23,6 +24,15 @@ interface Flash {
 
 interface Timer { t: number; run: () => void }
 
+export interface LaunchOpts {
+  // Inclinacao do tubo em radianos, positivo para a direita. A altura de estouro continua a pedida.
+  lean?: number;
+  // Altura da boca do tubo, para tiros que saem do alto do cenario e nao do chao.
+  y0?: number;
+  // Calibre minimo aceito, para tubos pequenos.
+  minInch?: number;
+}
+
 export class Engine {
   readonly cam: Camera = { cx: 0, hy: 0, f: 1, camY: CAM_HEIGHT, k: 1 };
   W = 0;
@@ -39,6 +49,8 @@ export class Engine {
   private shells: Shell[] = [];
   private flashes: Flash[] = [];
   private timers: Timer[] = [];
+  private ridge = new Float32Array(0);
+  readonly ground: GroundFx;
   private time = 0;
   private simTime = 0;
   private dtScaled = 0;
@@ -53,6 +65,7 @@ export class Engine {
       crackle: (x, y, z) => this.sfx.click(this.pan(x, z), Math.hypot(x, y, z)),
       split: (x, y, z) => this.sfx.pop(this.pan(x, z), Math.hypot(x, y, z)),
     });
+    this.ground = new GroundFx(this, this.particles, this.sfx);
     this.resize();
     window.addEventListener("resize", () => this.resize());
   }
@@ -70,7 +83,7 @@ export class Engine {
     return clamp(Math.min(byHeight, byWidth), MIN_INCH, MAX_INCH);
   }
 
-  private pan(x: number, z: number) {
+  pan(x: number, z: number) {
     return (x / Math.max(1, z)) * 1.6;
   }
 
@@ -123,8 +136,10 @@ export class Engine {
     f.fillStyle = "#020308";
     f.beginPath();
     f.moveTo(0, hy);
-    for (let x = 0; x <= W + 6; x += 6) {
+    this.ridge = new Float32Array(Math.floor((W + 6) / 6) + 1);
+    for (let x = 0, i = 0; x <= W + 6; x += 6, i++) {
       const h = 7 + 5 * Math.sin(x * 0.006 + 1.3) + 3 * Math.sin(x * 0.017 + 0.4) + 2 * Math.sin(x * 0.041) + Math.random() * 2.5;
+      this.ridge[i] = h * k;
       f.lineTo(x, hy - h * k);
     }
     f.lineTo(W, hy);
@@ -140,24 +155,42 @@ export class Engine {
     return { x: (sx - this.cam.cx) / p, y: this.cam.camY + (this.cam.hy - sy) / p };
   }
 
+  // Altura em metros do topo do relevo na lateral X e profundidade Z, ja um pouco abaixo da crista.
+  // Efeitos de solo nascem ali, para a base ficar atras do relevo em vez de sumir por inteiro.
+  groundY(X: number, Z: number) {
+    const p = this.cam.f / Z;
+    const at = clamp((this.cam.cx + X * p) / 6, 0, this.ridge.length - 1.001);
+    const i = Math.floor(at);
+    const px = this.ridge[i] + (this.ridge[i + 1] - this.ridge[i]) * (at - i);
+    return this.cam.camY + (px - 1.5) / p;
+  }
+
+  flash(x: number, y: number, z: number, hue: number, rad: number, power: number, life = 0.1) {
+    this.flashes.push({ x, y, z, hue, life, max: life, rad, power });
+  }
+
   fireAt(sx: number, sy: number, def: ShellDef, o?: { inch: number; pal: [number, number] | null }) {
     const w = this.world(sx, sy);
     this.launch(w.x, REF_Z, o?.inch ? o.inch * INCH_ALT : w.y, def, o?.pal ?? undefined);
   }
 
-  launch(X: number, Z: number, burstAlt: number, def: ShellDef, pal = pickPalette(def)) {
-    const inch = clamp(burstAlt / INCH_ALT, MIN_INCH, this.maxInch);
-    const alt = Math.max(burstAlt, INCH_ALT * MIN_INCH);
+  launch(X: number, Z: number, burstAlt: number, def: ShellDef, pal = pickPalette(def), o: LaunchOpts = {}) {
+    const minInch = o.minInch ?? MIN_INCH;
+    const y0 = o.y0 ?? 0;
+    const inch = clamp(burstAlt / INCH_ALT, minInch, this.maxInch);
+    const alt = Math.max(burstAlt, INCH_ALT * minInch);
     const v0 = launchSpeed(alt, SHELL_DRAG);
     const tilt = 0.03;
+    // A componente vertical e a que leva ao apogeu pedido, entao inclinar so soma velocidade lateral.
+    const lean = Math.tan(clamp(o.lean ?? 0, -0.6, 0.6));
     this.shells.push({
-      x: X, y: 0, z: Z,
-      vx: v0 * rand(-tilt, tilt), vy: v0, vz: v0 * rand(-tilt, tilt),
+      x: X, y: y0, z: Z,
+      vx: v0 * (lean + rand(-tilt, tilt)), vy: v0, vz: v0 * rand(-tilt, tilt),
       t: 0, fuse: apexTime(v0, SHELL_DRAG) * rand(0.97, 1.02), tail: 0,
       inch, def, pal,
     });
-    this.flashes.push({ x: X, y: 3, z: Z, hue: 30, life: 0.1, max: 0.1, rad: 3 + inch * 1.2, power: 0.45 });
-    this.sfx.mortar(this.pan(X, Z), Math.hypot(X, Z), inch);
+    this.flashes.push({ x: X, y: y0 + 3, z: Z, hue: 30, life: 0.1, max: 0.1, rad: 3 + inch * 1.2, power: 0.45 });
+    this.sfx.mortar(this.pan(X, Z), Math.hypot(X, y0, Z), inch);
   }
 
   schedule(delay: number, run: () => void) {
@@ -235,6 +268,7 @@ export class Engine {
       }
     }
 
+    this.ground.update(dt);
     this.particles.update(dt);
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       this.flashes[i].life -= dt;

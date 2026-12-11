@@ -25,6 +25,16 @@ Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (co
 - **Horsetail.** Leque estreito para cima. As estrelas sobem, perdem velocidade e caem em arcos com caudas longas.
 - **Whistle.** Estrelas rápidas que assobiam. O assobio é sintético, veja abaixo.
 - **Salute.** Só clarão e estouro seco, com poucas faíscas brancas. O clarão é intenso e dura uns 0,1 s.
+## Efeitos de solo
+
+Boa parte de um show real acontece perto do chão. Todos nascem na crista do relevo, entre 280 e 420 m da câmera, e usam o mesmo pool de partículas, o mesmo relógio e a mesma câmera lenta das bombas.
+
+- **Cake.** Uma bateria de 9 a 36 tubos que atira bombas de 1 a 3 polegadas, uma a cada 0,09 a 0,17 s. O tubo é inclinado até uns 29 graus. Os padrões são leque para a esquerda, leque para a direita, V (os tubos se alternam abrindo para os dois lados), linha (tubos lado a lado, todos na vertical) e aleatório. A cor muda a cada tubo, alterna entre duas ou fica fixa, e cada bateria tem um tipo de efeito (peony, mum, willow, crackle ou strobe) ou mistura vários. Cada tubo faz o disparo e o estouro com som próprio. O estouro tem menos estrelas que o de uma bomba maior e o som é mais curto, para a bateria não estourar o limite de vozes.
+- **Roman candle.** Um tubo que lança bolas de estrela, uma por vez, a cada 0,4 a 1 s. Cada bola sobe em arco (30 a 55 m, uns 3 s até o apogeu, com arrasto próprio) deixando cauda de faíscas, com cores alternadas. Cerca de 40% abrem uma bolinha de estrelas no apogeu, com estalo curto. As outras só queimam até cair.
+- **Fountain e gerb.** Um bico no chão joga faíscas balísticas, cada uma com a velocidade que a leva a uma altura sorteada dado o seu arrasto, então poucas chegam ao topo e a maioria fica perto da base. A fonte sobe de 3 a 9 m num cone aberto, o gerb de 6 a 12 m num jato estreito. Duram de 12 a 25 s a fonte e de 8 a 14 s o gerb, acendem em 0,7 s e morrem em 1,6 s. A cor é dourada (esfria para laranja) ou prateada (branco para ouro pálido). A emissão respeita a qualidade adaptativa e para em 92% do pool, acima do ponto em que as caudas das bombas já pararam, para a fonte não apagar no finale.
+- **Som.** Uma voz em laço por jato, que acompanha o `timeScale` e se apaga junto com a queima. É ruído filtrado com oscilação lenta de amplitude. O gerb ganha um rumor grave e a fonte ganha estalinhos esparsos. Chega com o atraso da distância e perde agudos com ela, e fica uns 23 dB abaixo do estouro a 350 m.
+
+O que é aproximação nos efeitos de solo. Nenhum desses sons foi calibrado em gravação real, ao contrário do estouro, e os níveis e o espectro são estimativas. O arrasto das faíscas (0,035 a 0,07 por metro), o das bolas de roman candle (0,012) e as alturas são plausíveis, não medidos. O relevo é uma silhueta pintada, então a base do efeito é posta na crista dele e não no chão de verdade. As faíscas não colidem com o solo, apagam antes de chegar nele. O arrasto da subida das bombas de cake usa o mesmo modelo das bombas grandes, e a inclinação só soma velocidade lateral ao apogeu pedido. A abertura do roman candle é um estouro esférico simples com 16 estrelas, sem calibre real por trás.
 
 ## Controles
 
@@ -39,9 +49,10 @@ Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (co
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |
 | Tela cheia | botão de cantos | `F` |
+| Efeitos de solo, menu com fonte, roman candle, cake e gerb | botão de jato | `G` acende o próximo da sequência, `U` fonte, `R` roman candle, `C` cake, `E` gerb |
 | Esconder a barra | | `H` |
 
-O show automático é um roteiro de atos que se alternam, com pausa entre eles. Tem abertura, varredura de lado a lado com troca de cor, pares em espelho, cortina de willow e palm, destaque de uma bomba figurada, rajada de strobe e crackle, tema de cor e crescendo. Depois de alguns atos vem o grande final e o roteiro recomeça.
+O show automático é um roteiro de atos que se alternam, com pausa entre eles. Tem abertura, varredura de lado a lado com troca de cor, pares em espelho, cortina de willow e palm, destaque de uma bomba figurada, rajada de strobe e crackle, tema de cor e crescendo. A abertura acende duas fontes nos lados. Há também um leque de duas baterias que se cruzam, três roman candles com bombas pequenas e uma fileira de fontes e gerbs sob willows e crossettes. Depois de alguns atos vem o grande final, que soma fontes, baterias e gerbs ao solo, e o roteiro recomeça.
 
 A barra some sozinha depois de alguns segundos parados. Com `prefers-reduced-motion`, o clarão das explosões e o piscar das estrelas ficam bem mais suaves.
 
@@ -59,10 +70,13 @@ src/
 ├── physics.ts            Constantes físicas e fórmulas (arrasto, apogeu, raio)
 ├── index.ts              Liga o motor, o show automático e a interface
 ├── style.css
+├── ground.css            Estilo do menu de efeitos de solo
 └── modules/
     ├── Engine.ts         Câmera, cascos em voo, clarões, desenho e laço principal
     ├── Particles.ts      Estrelas e faíscas num pool de arrays tipados
     ├── Shells.ts         Os tipos de bomba e as paletas de cor
+    ├── Ground.ts         Cake, roman candle, fonte e gerb
+    ├── GroundControls.ts Botão, menu e atalhos dos efeitos de solo
     ├── Audio.ts          Síntese de som, atraso e filtragem por distância
     ├── Show.ts           Show automático e finale
     ├── Controls.ts       Barra, atalhos e estados

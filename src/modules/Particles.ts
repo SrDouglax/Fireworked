@@ -4,6 +4,8 @@ import { EMBER, GOLD, WHITE, spriteAt, strokeStyle } from "./Sprites";
 export const FLAG_SPLIT = 1;
 export const FLAG_CRACKLE = 2;
 export const FLAG_EMBER = 4;
+// Mantem o brilho cheio ate o fim da vida. Para estrelas cuja morte e acompanhada por outro evento.
+export const FLAG_HOLD = 8;
 
 export interface Camera {
   cx: number;
@@ -291,7 +293,7 @@ export class Particles {
       const t = this.life[i] / this.max[i];
       const age = this.max[i] - this.life[i];
       const ember = (this.flags[i] & FLAG_EMBER) !== 0;
-      const burnout = ember ? t : Math.min(1, this.life[i] / (0.28 * this.max[i]));
+      const burnout = ember ? t : this.flags[i] & FLAG_HOLD ? 1 : Math.min(1, this.life[i] / (0.28 * this.max[i]));
       let a = Math.min(1, age / 0.05) * burnout;
       const strobe = this.strobe[i];
       if (strobe > 0) {

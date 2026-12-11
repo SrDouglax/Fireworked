@@ -1,5 +1,6 @@
 import { INCH_ALT, REF_Z, rand } from "../physics";
 import type { Engine } from "./Engine";
+import type { GroundSpec } from "./Ground";
 import { PALETTES, SHELL_BY_ID, pickShell, type ShellId } from "./Shells";
 
 type Pal = [number, number];
@@ -63,6 +64,13 @@ export class Show {
     for (const s of shots) this.shoot(s);
   }
 
+  // Acende um efeito de solo no instante `at`, no mesmo relogio dos tiros aereos.
+  private light(at: number, spec: GroundSpec) {
+    const go = () => this.engine.ground.ignite(spec);
+    if (at) this.engine.schedule(at, go);
+    else go();
+  }
+
   private small() {
     return Math.min(4, this.engine.maxInch);
   }
@@ -80,6 +88,9 @@ export class Show {
     abertura: () => {
       const n = 4;
       this.fire(Array.from({ length: n }, (_, i) => ({ at: i * 1.1, inch: this.small(), id: pickOf<ShellId>(["peony", "mum", "peony"]), pal: palette() })));
+      // As duas fontes acesas dos lados seguram a cena enquanto as bombas sobem.
+      this.light(0, { kind: "fountain", x: -0.72, silver: false, height: rand(7, 9), z: 285, duration: rand(18, 24) });
+      this.light(0.5, { kind: "fountain", x: 0.72, silver: false, height: rand(7, 9), z: 285, duration: rand(18, 24) });
       return n * 1.1 + 2;
     },
     // Uma linha de bombas iguais, da esquerda para a direita (ou ao contrario), mudando de cor a cada tiro.
@@ -108,6 +119,29 @@ export class Show {
       const id: ShellId = Math.random() < 0.65 ? "willow" : "palm";
       this.fire(xs.map((x, i) => ({ at: i * 0.1, x, inch: this.big(), id, z: 400 })));
       this.fire([-0.4, 0, 0.4].map((x, i) => ({ at: 2.2 + i * 0.25, x, inch: this.mid(), id: "crackle" as ShellId, z: 340 })));
+      return 8;
+    },
+    // Duas baterias em leque que se cruzam no centro, depois bombas medias fechando a cena.
+    leque: () => {
+      const inch = pickOf([2, 2, 3]);
+      this.light(0, { kind: "cake", x: -0.5, pattern: "fanRight", inch });
+      this.light(0.4, { kind: "cake", x: 0.5, pattern: "fanLeft", inch });
+      this.fire(line(3, -0.4, 0.4).map((x, i) => ({ at: 4 + i * 0.5, x, inch: this.mid(), id: pickOf<ShellId>(["peony", "mum"]), z: 380 })));
+      return 8;
+    },
+    // Tres roman candles em tempos diferentes, com bombas pequenas entre eles.
+    velas: () => {
+      const xs = [-0.6, 0, 0.6];
+      if (Math.random() < 0.5) xs.reverse();
+      xs.forEach((x, i) => this.light(i * 1.2, { kind: "candle", x }));
+      this.fire(Array.from({ length: 4 }, (_, i) => ({ at: 2 + i * 1.3, inch: this.small(), id: pickOf<ShellId>(["peony", "mum"]), pal: palette() })));
+      return 9;
+    },
+    // Fileira de fontes alternando ouro e prata, e willows subindo por cima delas.
+    fontes: () => {
+      const xs = line(5, -0.8, 0.8);
+      xs.forEach((x, i) => this.light(i * 0.5, { kind: i % 2 ? "gerb" : "fountain", x, silver: i % 2 === 1, duration: rand(12, 18) }));
+      this.fire(xs.map((x, i) => ({ at: 3 + i * 0.4, x, inch: this.mid(), id: i % 2 ? ("crossette" as ShellId) : ("willow" as ShellId), z: 390 })));
       return 8;
     },
     // Uma bomba grande e figurada sozinha, e silencio depois para ela respirar.
@@ -167,9 +201,17 @@ export class Show {
   }
 
   // Encerramento em tres tempos. Varredura de mums, chuva densa de bombas e uma cortina dourada que
-  // abre caminho para a maior bomba no centro. Devolve a duracao em segundos.
+  // abre caminho para a maior bomba no centro. Fontes nos dois lados e baterias somam ao solo.
+  // Devolve a duracao em segundos.
   finale(): number {
     const e = this.engine;
+    this.light(0, { kind: "fountain", x: -0.8, silver: false, height: 12, z: 285, duration: 20 });
+    this.light(0, { kind: "fountain", x: 0.8, silver: false, height: 12, z: 285, duration: 20 });
+    this.light(2.5, { kind: "cake", x: 0.55, pattern: "fanLeft", inch: 2 });
+    this.light(2.5, { kind: "cake", x: -0.55, pattern: "fanRight", inch: 2 });
+    this.light(5, { kind: "cake", x: 0, pattern: "v", inch: 3 });
+    this.light(7, { kind: "gerb", x: -0.35, silver: true, duration: 12 });
+    this.light(7, { kind: "gerb", x: 0.35, silver: true, duration: 12 });
     const sweepStart = Math.random() < 0.5;
     const xs = line(14, -0.85, 0.85);
     if (!sweepStart) xs.reverse();
