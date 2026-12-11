@@ -140,9 +140,9 @@ export class Engine {
     return { x: (sx - this.cam.cx) / p, y: this.cam.camY + (this.cam.hy - sy) / p };
   }
 
-  fireAt(sx: number, sy: number, def: ShellDef) {
+  fireAt(sx: number, sy: number, def: ShellDef, o?: { inch: number; pal: [number, number] | null }) {
     const w = this.world(sx, sy);
-    this.launch(w.x, REF_Z, w.y, def);
+    this.launch(w.x, REF_Z, o?.inch ? o.inch * INCH_ALT : w.y, def, o?.pal ?? undefined);
   }
 
   launch(X: number, Z: number, burstAlt: number, def: ShellDef, pal = pickPalette(def)) {

@@ -1,5 +1,6 @@
 import { Controls } from "./modules/Controls";
 import { Engine } from "./modules/Engine";
+import { Options } from "./modules/Options";
 import { Show } from "./modules/Show";
 import { Sfx } from "./modules/Audio";
 import "./style.css";
@@ -25,6 +26,7 @@ const sfx = new Sfx();
 sfx.enabled = read();
 const engine = new Engine(canvas, sfx);
 const show = new Show(engine);
+const options = new Options(document.getElementById("opts")!);
 
 const controls = new Controls(
   { shell: "random", auto: false, slow: false, sound: sfx.enabled },
@@ -54,7 +56,7 @@ engine.onInfo = (text) => controls.setInfo(text);
 canvas.addEventListener("pointerdown", (e) => {
   sfx.unlock();
   controls.dismissHint();
-  engine.fireAt(e.clientX, e.clientY, controls.pick());
+  engine.fireAt(e.clientX, e.clientY, controls.pick(), options.value);
 });
 window.addEventListener("keydown", () => sfx.unlock());
 

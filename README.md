@@ -33,6 +33,8 @@ Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (co
 | Lançar uma bomba onde tocar | clique ou toque | |
 | Tipo de bomba | seletor da barra, que abre uma grade com prévia de cada bomba | `1` a `9` e `Q W E R T Y U`, `0` aleatório, `[` e `]` ciclam |
 | Show automático (começa desligado) | botão play | `A` |
+| Calibre da próxima bomba (Auto usa a altura do toque) | linha Size do seletor | `-` e `=` |
+| Cores da próxima bomba | linha Color do seletor | |
 | Câmera lenta (o som também desacelera, ficando mais grave e atrasado) | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |
