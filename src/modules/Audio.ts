@@ -213,7 +213,7 @@ export class Sfx {
   // Chiado agudo enquanto as estrelas queimam. Some com a distancia bem mais rapido que o estouro,
   // porque o ar come o agudo, entao so aparece de perto e nas bombas que mais chiam.
   sizzle(pan: number, dist: number, inch: number, shell: string) {
-    if (!this.ready) return;
+    if (!this.ready || this.voices > 40) return;
     const spec = SIZZLE[shell];
     if (!spec) return;
     const ctx = this.ctx!;
@@ -293,6 +293,12 @@ export class Sfx {
     if (!this.ready) return;
     const rate = clamp(Math.pow(6 / inch, 0.35), 0.72, 1.35);
     const dry = 0.8 * clamp(Math.pow(inch / 6, 1.3), 0.1, 2.2) * (BURST_GAIN[shell] ?? 1) * rand(0.75, 1.3);
+    // Carga pequena tem cauda curta. Um pulso e um eco bastam e poupam vozes quando uma bateria atira rapido.
+    if (inch < 2.5) {
+      this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.5, delay: rand(0, 0.02), length: 1.1, cut: 4200 });
+      this.play({ rate: rate * rand(0.75, 1), pan, dist, dry: 0.4 * dry, wet: 0.2, delay: rand(0.045, 0.13), length: 0.18, cut: 2800 });
+      return;
+    }
     this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.6, delay: rand(0, 0.02), cut: 4200 });
     // Nas gravacoes o estouro nao e um golpe so. Vem em pulsos (a carga, a ignicao das estrelas)
     // e o primeiro eco volta entre 0,23 e 0,37 s. Sao copias menores, em outra velocidade.
