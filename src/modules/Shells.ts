@@ -2,7 +2,7 @@ import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
 import { EMBER, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil";
 
 export interface BurstContext {
   p: Particles;
@@ -97,11 +97,11 @@ function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) 
 
 const starCount = (inch: number, per: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(inch * per)));
 
-function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed" | "c0"> & { second?: number }) {
+function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed" | "c0"> & { second?: number; hue?: number }) {
   const speed = speedForRadius(o.k, R);
   for (let i = 0; i < n; i++) {
     const [dx, dy, dz] = unit();
-    const hue = o.second !== undefined && Math.random() < 0.28 ? o.second : c.hue;
+    const hue = o.second !== undefined && Math.random() < 0.28 ? o.second : o.hue ?? c.hue;
     star(c, dx, dy, dz, { ...o, speed, c0: colorOf(hue) });
   }
 }
@@ -208,6 +208,13 @@ export const SHELLS: ShellDef[] = [
       sphere(c, starCount(c.inch, 24, 70, 240), c.R, { k: 0.03, life: [3.2, 4.0], size: 1.6, shift: colorOf(c.hue2) });
     },
   },
+  {
+    id: "pistil", name: "Pistil", dot: "hsl(8 85% 60%)", weight: 2, blurb: "A sphere with a smaller core in a second color.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 18, 56, 170), c.R, { k: 0.03, life: [2.6, 3.3], size: 1.6, second: undefined });
+      sphere(c, starCount(c.inch, 7, 22, 62), c.R * 0.4, { k: 0.03, life: [2.1, 2.7], size: 1.6, hue: c.hue2 });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -222,8 +229,8 @@ export function pickShell(): ShellDef {
   return SHELLS[0];
 }
 
-// Trocas reais de composicao. Vermelho para verde, prata para dourado, azul para dourado e afins.
-const CHANGES: [number, number][] = [
+// Pares de alto contraste, usados na troca de cor e no pistilo. Vermelho e verde, prata e dourado, azul e dourado.
+const CONTRASTS: [number, number][] = [
   [352, 135],
   [-1, 44],
   [215, 44],
@@ -233,7 +240,7 @@ const CHANGES: [number, number][] = [
 ];
 
 export function pickPalette(def: ShellDef): [number, number] {
-  if (def.id === "change") return CHANGES[Math.floor(Math.random() * CHANGES.length)];
+  if (def.id === "change" || def.id === "pistil") return CONTRASTS[Math.floor(Math.random() * CONTRASTS.length)];
   if (def.id === "willow") return [40, 30];
   if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
   if (def.id === "heart") return [350, 330];

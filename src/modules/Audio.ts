@@ -18,13 +18,13 @@ const BANDS: [number, number, number, number, number, number][] = [
 // Intensidade e duracao em segundos por tipo de bomba.
 const BURST_GAIN: Record<string, number> = {
   peony: 1, mum: 1.05, ring: 0.9, heart: 0.9, willow: 0.6, palm: 0.7, crossette: 0.85, crackle: 0.7, strobe: 0.75,
-  change: 1,
+  change: 1, pistil: 1.05,
 };
 
 const SIZZLE: Record<string, [number, number]> = {
   strobe: [0.9, 3.8], willow: [0.7, 4.8], palm: [0.6, 3.2], mum: [0.45, 2.8], crackle: [0.5, 2.3],
   crossette: [0.35, 2.2], peony: [0.15, 2.6], ring: [0.12, 2.4], heart: [0.1, 2.6],
-  change: [0.3, 3.2],
+  change: [0.3, 3.2], pistil: [0.2, 2.8],
 };
 
 // Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
