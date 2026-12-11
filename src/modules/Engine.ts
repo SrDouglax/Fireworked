@@ -6,6 +6,7 @@ import { Sfx } from "./Audio";
 import { Particles, type Camera } from "./Particles";
 import { pickPalette, type ShellDef } from "./Shells";
 import { EMBER, TAIL, flashId, spriteAt, GOLD } from "./Sprites";
+import { Sky } from "./Sky";
 import { reflect } from "./Water";
 
 interface Shell {
@@ -39,6 +40,9 @@ export class Engine {
   private flashes: Flash[] = [];
   private timers: Timer[] = [];
   private time = 0;
+  private simTime = 0;
+  private dtScaled = 0;
+  private sky = new Sky();
   private last = 0;
   private dpr = 1;
   private calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -111,12 +115,7 @@ export class Engine {
     water.addColorStop(1, "#02040a");
     b.fillStyle = water;
     b.fillRect(0, hy, W, H - hy);
-    b.fillStyle = "#dfe8ff";
-    for (let i = 0; i < 180; i++) {
-      b.globalAlpha = rand(0.18, 0.5);
-      const r = rand(0.3, 1.1);
-      b.fillRect(Math.random() * W, Math.random() * hy * 0.97, r, r);
-    }
+    this.sky.resize(W, hy);
 
     const f = this.front.getContext("2d")!;
     f.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -187,6 +186,8 @@ export class Engine {
     this.avg = this.avg * 0.95 + real * 0.05;
     const q = this.particles.quality;
     this.particles.quality = this.avg > 0.021 ? Math.max(0.35, q - 0.01) : this.avg < 0.0175 ? Math.min(1, q + 0.004) : q;
+    this.dtScaled = real * this.timeScale;
+    this.simTime += this.dtScaled;
     this.step(real * this.timeScale);
     this.draw();
     requestAnimationFrame(this.frame);
@@ -243,6 +244,7 @@ export class Engine {
 
     ctx.globalCompositeOperation = "source-over";
     ctx.drawImage(this.back, 0, 0, W, H);
+    this.sky.draw(ctx, this.simTime, this.dtScaled, this.calm);
 
     ctx.globalCompositeOperation = "lighter";
     const gain = this.calm ? 0.35 : 1;
