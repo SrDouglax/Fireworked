@@ -2,7 +2,7 @@ import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
 import { EMBER, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change";
 
 export interface BurstContext {
   p: Particles;
@@ -68,14 +68,19 @@ interface StarOpts {
   tail?: number;
   strobe?: [number, number];
   splitAt?: number;
+  // Segunda cor da estrela e a fatia da vida, entre as duas, em que a troca acontece.
+  shift?: number;
+  shiftFrac?: [number, number];
 }
 
 function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) {
   const s = o.speed * rand(0.94, 1.06);
+  const life = rand(o.life[0], o.life[1]);
+  const fr = o.shiftFrac ?? [0.26, 0.38];
   c.p.spawn({
     x: c.x, y: c.y, z: c.z,
     vx: c.vx + dx * s, vy: c.vy + dy * s, vz: c.vz + dz * s,
-    life: rand(o.life[0], o.life[1]),
+    life,
     size: o.size * rand(0.85, 1.15),
     k: o.k * rand(0.93, 1.07),
     c0: o.c0,
@@ -85,6 +90,8 @@ function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) 
     tail: o.tail,
     splitAt: o.splitAt,
     strobe: o.strobe ? rand(o.strobe[0], o.strobe[1]) : 0,
+    shift: o.shift,
+    shiftAt: life * (1 - rand(fr[0], fr[1])),
   });
 }
 
@@ -195,6 +202,12 @@ export const SHELLS: ShellDef[] = [
       sphere(c, starCount(c.inch, 18, 60, 170), c.R, { k: 0.03, life: [3.0, 4.2], size: 1.7, strobe: [0.16, 0.34], second: undefined });
     },
   },
+  {
+    id: "change", name: "Color change", dot: "hsl(150 70% 58%)", weight: 2, blurb: "Stars that switch color halfway through the burn.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 24, 70, 240), c.R, { k: 0.03, life: [3.2, 4.0], size: 1.6, shift: colorOf(c.hue2) });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -209,7 +222,18 @@ export function pickShell(): ShellDef {
   return SHELLS[0];
 }
 
+// Trocas reais de composicao. Vermelho para verde, prata para dourado, azul para dourado e afins.
+const CHANGES: [number, number][] = [
+  [352, 135],
+  [-1, 44],
+  [215, 44],
+  [285, 135],
+  [135, 352],
+  [352, 55],
+];
+
 export function pickPalette(def: ShellDef): [number, number] {
+  if (def.id === "change") return CHANGES[Math.floor(Math.random() * CHANGES.length)];
   if (def.id === "willow") return [40, 30];
   if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
   if (def.id === "heart") return [350, 330];

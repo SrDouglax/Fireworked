@@ -65,6 +65,11 @@ const shapes: Record<ShellId | "random", () => string> = {
     return pts.map(([x, y], i) => dot(x, y, i % 3 === 0 ? 1.7 : 1.2, [1, 0.35, 0.7, 0.2][i % 4])).join("");
   },
 
+  change: () =>
+    around(8, (a) => dot(...polar(C, C, a, 4.6), 1.2)) +
+    around(14, (a, i) => line(...polar(C, C, a, 7.4), ...polar(C, C, a, i % 2 ? 9.2 : 10.6), 1.3, 0.5)) +
+    dot(C, C, 1.4),
+
   random: () =>
     around(6, (a) => line(...polar(9, 10, a, 2), ...polar(9, 10, a, 5.5), 1.3)) +
     around(8, (a) => dot(...polar(19, 10, a, 4.2), 1)) +

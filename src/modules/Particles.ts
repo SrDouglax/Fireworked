@@ -30,6 +30,9 @@ export interface StarSpawn {
   tail?: number;
   splitAt?: number;
   strobe?: number;
+  // Troca de cor. Segunda cor e quanto de vida resta no instante da troca.
+  shift?: number;
+  shiftAt?: number;
 }
 
 export interface ParticleHooks {
@@ -63,8 +66,10 @@ export class Particles {
   private splitAt: Float32Array;
   private strobe: Float32Array;
   private seed: Float32Array;
+  private shiftAt: Float32Array;
   private c0: Uint16Array;
   private c1: Uint16Array;
+  private cShift: Uint16Array;
   private flags: Uint8Array;
   private tail: Uint8Array;
   private all: (Float32Array | Uint16Array | Uint8Array)[];
@@ -86,13 +91,15 @@ export class Particles {
     this.splitAt = f();
     this.strobe = f();
     this.seed = f();
+    this.shiftAt = f();
     this.c0 = new Uint16Array(cap);
     this.c1 = new Uint16Array(cap);
+    this.cShift = new Uint16Array(cap);
     this.flags = new Uint8Array(cap);
     this.tail = new Uint8Array(cap);
     this.all = [
       this.x, this.y, this.z, this.vx, this.vy, this.vz, this.life, this.max, this.size, this.k,
-      this.emitEvery, this.emitT, this.splitAt, this.strobe, this.seed, this.c0, this.c1, this.flags, this.tail,
+      this.emitEvery, this.emitT, this.splitAt, this.strobe, this.seed, this.shiftAt, this.c0, this.c1, this.cShift, this.flags, this.tail,
     ];
   }
 
@@ -120,6 +127,8 @@ export class Particles {
     this.tail[i] = s.tail ?? 0;
     this.splitAt[i] = s.splitAt ?? 0;
     this.strobe[i] = s.strobe ?? 0;
+    this.cShift[i] = s.shift ?? 0;
+    this.shiftAt[i] = s.shift === undefined ? 0 : s.shiftAt ?? 0;
     this.seed[i] = Math.random();
   }
 
@@ -143,7 +152,13 @@ export class Particles {
     this.tail[i] = 0;
     this.splitAt[i] = 0;
     this.strobe[i] = 0;
+    this.shiftAt[i] = 0;
     this.seed[i] = Math.random();
+  }
+
+  // Cor atual da estrela. Sem troca, shiftAt vale 0 e a vida restante nunca chega la.
+  private hue(i: number) {
+    return this.life[i] > this.shiftAt[i] ? this.c0[i] : this.cShift[i];
   }
 
   private kill(i: number) {
@@ -192,7 +207,7 @@ export class Particles {
             prof.life + Math.random() * prof.vary,
             this.size[i] * 0.55,
             prof.k,
-            this.c0[i],
+            this.hue(i),
             EMBER
           );
         }
@@ -232,7 +247,7 @@ export class Particles {
         vy: vy * 0.45 + (ay * ca + by * sa) * push,
         vz: vz * 0.45 + (az * ca + bz * sa) * push,
         life: rand(1.0, 1.4), size: this.size[i] * 0.8, k: 0.05,
-        c0: this.c0[i], c1: EMBER, emit: 0.05, tail: 2,
+        c0: this.hue(i), c1: EMBER, emit: 0.05, tail: 2,
       });
     }
     this.hooks.split(this.x[i], this.y[i], this.z[i]);
@@ -288,7 +303,7 @@ export class Particles {
 
       const w = Math.max(0.7, this.size[i] * 0.62 * ks * (REF_Z / z));
       const wl = w < 1 ? 0 : w < 1.45 ? 1 : w < 2.05 ? 2 : 3;
-      const id = t > 0.36 ? this.c0[i] : this.c1[i];
+      const id = t > 0.36 ? this.hue(i) : this.c1[i];
       const dx = this.vx[i] * p;
       const dy = this.vy[i] * p;
 
