@@ -103,6 +103,9 @@ const shapes: Record<ShellId | "random", () => string> = {
       return `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.8"/>` + dot(...pts[8], 1.4);
     }),
 
+  salute: () =>
+    around(10, (a, i) => line(...polar(C, C, a, 3.2), ...polar(C, C, a, i % 2 ? 8 : 11), i % 2 ? 1.6 : 2.2)) + dot(C, C, 2.4) + dot(5, 6, 0.9, 0.7) + dot(23, 22, 0.9, 0.7),
+
   random: () =>
     around(6, (a) => line(...polar(9, 10, a, 2), ...polar(9, 10, a, 5.5), 1.3)) +
     around(8, (a) => dot(...polar(19, 10, a, 4.2), 1)) +

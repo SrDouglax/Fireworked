@@ -1,8 +1,8 @@
-import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
-import { EMBER, colorOf } from "./Sprites";
+import { FLAG_CRACKLE, FLAG_EMBER, FLAG_SPLIT, type Particles } from "./Particles";
+import { EMBER, GOLD, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade" | "dahlia" | "horsetail" | "whistle";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade" | "dahlia" | "horsetail" | "whistle" | "salute";
 
 export interface BurstContext {
   p: Particles;
@@ -26,6 +26,8 @@ export interface ShellDef {
   blurb: string;
   // Segundos de previa no cartao antes de repetir. Padrao 4,2, para as de queima longa.
   hold?: number;
+  // Claroes proprios do estouro, com o raio em multiplos do raio da esfera. Sem isto vale o clarao suave padrao.
+  flash?: { life: number; power: number; rad: number }[];
   burst(c: BurstContext): void;
 }
 
@@ -272,6 +274,13 @@ export const SHELLS: ShellDef[] = [
       sphere(c, starCount(c.inch, 4, 14, 40), c.R * 0.95, { k: 0.05, life: [1.6, 2.4], size: 1.8, emit: 0.05, tail: 0, second: undefined });
     },
   },
+  {
+    id: "salute", name: "Salute", dot: "hsl(48 40% 94%)", weight: 0.7, blurb: "A blinding flash and a hard bang, with barely a spark.", hold: 2.4,
+    flash: [{ life: 0.14, power: 1.8, rad: 2.2 }, { life: 0.09, power: 8, rad: 0.7 }],
+    burst(c) {
+      sphere(c, starCount(c.inch, 2.5, 10, 26), c.R * 0.3, { k: 0.1, life: [0.35, 0.85], size: 1.4, flags: FLAG_EMBER, c1: GOLD, second: undefined });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -301,7 +310,7 @@ export function pickPalette(def: ShellDef): [number, number] {
   if (def.id === "willow") return [40, 30];
   if (def.id === "brocade") return [36, 28];
   if (def.id === "horsetail") return Math.random() < 0.5 ? [40, 30] : [-1, 44];
-  if (def.id === "strobe" || def.id === "crackle" || def.id === "whistle") return [-1, 44];
+  if (def.id === "strobe" || def.id === "crackle" || def.id === "whistle" || def.id === "salute") return [-1, 44];
   if (def.id === "heart") return [350, 330];
   return PALETTES[Math.floor(Math.random() * PALETTES.length)];
 }

@@ -287,12 +287,22 @@ export class Sfx {
     this.play({ rate: 0.55, pan, dist, dry: 0.5 * clamp(Math.pow(inch / 6, 0.8), 0.25, 1.6), wet: 0.4, length: 0.55, cut: 420 });
   }
 
+  // Salute. Nao ha estrelas para acender, entao nao vem a sequencia de pulsos do estouro comum. E uma so
+  // pancada seca e forte, de graves e medios, com o eco do relevo logo depois. Carga maior, entao mais grave.
+  private report(pan: number, dist: number, inch: number) {
+    const rate = clamp(Math.pow(6 / inch, 0.35) * 0.88, 0.62, 1.2);
+    const dry = 1.5 * clamp(Math.pow(inch / 6, 1.3), 0.15, 2.2) * rand(0.9, 1.15);
+    this.play({ rate, pan, dist, dry, wet: 0.7, delay: rand(0, 0.01), length: 0.4, cut: 3000 });
+    this.play({ rate: rate * rand(0.8, 0.95), pan, dist, dry: 0.3 * dry, wet: 0.3, delay: rand(0.2, 0.34), length: 0.2, cut: 2200 });
+  }
+
   // Estouro da bomba. Calibre maior fica um pouco mais grave e mais longo.
   // A forca do estouro segue a carga de explosivo, que cresce com o cubo do calibre. A sobrepressao a
   // distancia cresce mais devagar que isso, com expoente em torno de 1,3 no calibre. De 3 a 10 polegadas
   // sao uns 15 dB. Alem do calibre, cada tipo leva uma carga diferente e cada bomba varia um pouco.
   burst(pan: number, dist: number, inch: number, shell = "") {
     if (!this.ready) return;
+    if (shell === "salute") return this.report(pan, dist, inch);
     const rate = clamp(Math.pow(6 / inch, 0.35), 0.72, 1.35);
     const dry = 0.8 * clamp(Math.pow(inch / 6, 1.3), 0.1, 2.2) * (BURST_GAIN[shell] ?? 1) * rand(0.75, 1.3);
     this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.6, delay: rand(0, 0.02), cut: 4200 });

@@ -1,5 +1,6 @@
 import { Particles, type Camera } from "./Particles";
 import { SHELLS, pickPalette, type ShellDef } from "./Shells";
+import { flashId, spriteAt } from "./Sprites";
 
 const W = 192;
 const H = 128;
@@ -19,6 +20,7 @@ export class Preview {
   private last = 0;
   private time = 0;
   private since = 0;
+  private flashHue = 45;
   private sky: CanvasGradient;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -53,6 +55,7 @@ export class Preview {
   private fire() {
     this.current = this.def ?? SHELLS[Math.floor(Math.random() * SHELLS.length)];
     const pal = pickPalette(this.current);
+    this.flashHue = pal[0] < 0 ? 45 : pal[0];
     this.current.burst({
       p: this.p, x: 0, y: 130, z: 350, vx: 0, vy: 0, vz: 0, inch: INCH, R, hue: pal[0], hue2: pal[1],
     });
@@ -72,6 +75,16 @@ export class Preview {
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = this.sky;
     ctx.fillRect(0, 0, W, H);
+    // So as bombas com clarao proprio (salute) o mostram. As demais seguem so com as estrelas.
+    for (const fl of this.current.flash ?? []) {
+      if (this.since >= fl.life) continue;
+      const u = 1 - this.since / fl.life;
+      const r = 7.5 * INCH * fl.rad * PX_PER_M;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = Math.min(1, fl.power * u * u * 0.3);
+      ctx.drawImage(spriteAt(flashId(this.flashHue)), this.cam.cx - r, this.cam.hy - (130 - 1.7) * PX_PER_M - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+    }
     this.p.draw(ctx, this.cam, this.time, false);
     this.raf = requestAnimationFrame(this.frame);
   };
