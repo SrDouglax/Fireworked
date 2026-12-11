@@ -170,7 +170,7 @@ export class Engine {
     this.flashes.push({ x: s.x, y: s.y, z: s.z, hue, life: 0.55, max: 0.55, rad: R * 1.5, power: 0.3 + s.inch / 30 });
 
     const dist = Math.hypot(s.x, s.y, s.z);
-    this.sfx.burst(this.pan(s.x, s.z), dist, s.inch);
+    this.sfx.burst(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.sfx.sizzle(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.onInfo?.(`${Math.round(s.inch)} in ${s.def.name} · ${Math.round(s.y)} m · sound in ${(dist / SOUND_SPEED).toFixed(1)} s`);
   }

@@ -16,6 +16,10 @@ const BANDS: [number, number, number, number, number, number][] = [
 // Chiado da queima das estrelas, o cintilante. Medido numa gravacao de sparkler: quase tudo acima de
 // 2 kHz (centroide perto de 7 kHz, 40% entre 8 e 16 kHz), em rajadas, com variacao de ~7 dB a cada 100 ms.
 // Intensidade e duracao em segundos por tipo de bomba.
+const BURST_GAIN: Record<string, number> = {
+  peony: 1, mum: 1.05, ring: 0.9, heart: 0.9, willow: 0.6, palm: 0.7, crossette: 0.85, crackle: 0.7, strobe: 0.75,
+};
+
 const SIZZLE: Record<string, [number, number]> = {
   strobe: [0.9, 3.8], willow: [0.7, 4.8], palm: [0.6, 3.2], mum: [0.45, 2.8], crackle: [0.5, 2.3],
   crossette: [0.35, 2.2], peony: [0.15, 2.6], ring: [0.12, 2.4], heart: [0.1, 2.6],
@@ -274,14 +278,17 @@ export class Sfx {
   // Disparo da carga de elevacao. O mesmo pulso, bem mais grave e abafado.
   mortar(pan: number, dist: number, inch: number) {
     if (!this.ready) return;
-    this.play({ rate: 0.55, pan, dist, dry: 0.5 * clamp(inch / 6, 0.5, 1.4), wet: 0.4, length: 0.55, cut: 420 });
+    this.play({ rate: 0.55, pan, dist, dry: 0.5 * clamp(Math.pow(inch / 6, 0.8), 0.25, 1.6), wet: 0.4, length: 0.55, cut: 420 });
   }
 
   // Estouro da bomba. Calibre maior fica um pouco mais grave e mais longo.
-  burst(pan: number, dist: number, inch: number) {
+  // A forca do estouro segue a carga de explosivo, que cresce com o cubo do calibre. A sobrepressao a
+  // distancia cresce mais devagar que isso, com expoente em torno de 1,3 no calibre. De 3 a 10 polegadas
+  // sao uns 15 dB. Alem do calibre, cada tipo leva uma carga diferente e cada bomba varia um pouco.
+  burst(pan: number, dist: number, inch: number, shell = "") {
     if (!this.ready) return;
-    const rate = clamp(Math.pow(6 / inch, 0.3), 0.8, 1.25);
-    const dry = clamp(inch / 6, 0.6, 1.25);
+    const rate = clamp(Math.pow(6 / inch, 0.35), 0.72, 1.35);
+    const dry = 0.8 * clamp(Math.pow(inch / 6, 1.3), 0.1, 2.2) * (BURST_GAIN[shell] ?? 1) * rand(0.75, 1.3);
     this.play({ rate, pan, dist, dry: rand(0.85, 1) * dry, wet: 0.6, delay: rand(0, 0.02), cut: 4200 });
     // Nas gravacoes o estouro nao e um golpe so. Vem em pulsos (a carga, a ignicao das estrelas)
     // e o primeiro eco volta entre 0,23 e 0,37 s. Sao copias menores, em outra velocidade.
