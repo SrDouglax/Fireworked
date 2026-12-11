@@ -61,6 +61,7 @@ canvas.addEventListener("pointerdown", (e) => {
   controls.dismissHint();
   engine.fireAt(e.clientX, e.clientY, controls.pick(), options.value);
 });
-window.addEventListener("keydown", () => sfx.unlock());
+// Qualquer gesto libera o audio. Sem isso o botao de play da barra nao contava como clique.
+for (const ev of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(ev, () => sfx.unlock(), { passive: true });
 
 engine.start();
