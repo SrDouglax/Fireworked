@@ -172,6 +172,7 @@ export class Engine {
     const dist = Math.hypot(s.x, s.y, s.z);
     this.sfx.burst(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.sfx.sizzle(this.pan(s.x, s.z), dist, s.inch, s.def.id);
+    this.sfx.whistle(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.onInfo?.(`${Math.round(s.inch)} in ${s.def.name} · ${Math.round(s.y)} m · sound in ${(dist / SOUND_SPEED).toFixed(1)} s`);
   }
 

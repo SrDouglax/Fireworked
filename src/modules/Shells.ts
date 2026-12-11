@@ -2,7 +2,7 @@ import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
 import { EMBER, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade" | "dahlia" | "horsetail";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade" | "dahlia" | "horsetail" | "whistle";
 
 export interface BurstContext {
   p: Particles;
@@ -266,6 +266,12 @@ export const SHELLS: ShellDef[] = [
       }
     },
   },
+  {
+    id: "whistle", name: "Whistle", dot: "hsl(190 25% 88%)", weight: 1, blurb: "Fast stars that shriek as they fly.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 4, 14, 40), c.R * 0.95, { k: 0.05, life: [1.6, 2.4], size: 1.8, emit: 0.05, tail: 0, second: undefined });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -295,7 +301,7 @@ export function pickPalette(def: ShellDef): [number, number] {
   if (def.id === "willow") return [40, 30];
   if (def.id === "brocade") return [36, 28];
   if (def.id === "horsetail") return Math.random() < 0.5 ? [40, 30] : [-1, 44];
-  if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
+  if (def.id === "strobe" || def.id === "crackle" || def.id === "whistle") return [-1, 44];
   if (def.id === "heart") return [350, 330];
   return PALETTES[Math.floor(Math.random() * PALETTES.length)];
 }

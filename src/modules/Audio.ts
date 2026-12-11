@@ -18,13 +18,13 @@ const BANDS: [number, number, number, number, number, number][] = [
 // Intensidade e duracao em segundos por tipo de bomba.
 const BURST_GAIN: Record<string, number> = {
   peony: 1, mum: 1.05, ring: 0.9, heart: 0.9, willow: 0.6, palm: 0.7, crossette: 0.85, crackle: 0.7, strobe: 0.75,
-  change: 1, pistil: 1.05, brocade: 0.65, dahlia: 0.85, horsetail: 0.7,
+  change: 1, pistil: 1.05, brocade: 0.65, dahlia: 0.85, horsetail: 0.7, whistle: 0.6,
 };
 
 const SIZZLE: Record<string, [number, number]> = {
   strobe: [0.9, 3.8], willow: [0.7, 4.8], palm: [0.6, 3.2], mum: [0.45, 2.8], crackle: [0.5, 2.3],
   crossette: [0.35, 2.2], peony: [0.15, 2.6], ring: [0.12, 2.4], heart: [0.1, 2.6],
-  change: [0.3, 3.2], pistil: [0.2, 2.8], brocade: [0.65, 6.2], dahlia: [0.4, 2.8], horsetail: [0.55, 4.8],
+  change: [0.3, 3.2], pistil: [0.2, 2.8], brocade: [0.65, 6.2], dahlia: [0.4, 2.8], horsetail: [0.55, 4.8], whistle: [0.2, 2.2],
 };
 
 // Filtro de segunda ordem (RBJ), aplicado no proprio vetor.
@@ -301,6 +301,54 @@ export class Sfx {
     this.play({ rate: rate * rand(0.75, 1), pan, dist, dry: 0.4 * dry, wet: 0.2, delay: rand(0.045, 0.13), length: 0.18, cut: 2800 });
     this.play({ rate: rate * rand(0.75, 0.95), pan, dist, dry: 0.35 * dry, wet: 0.2, delay: rand(0.22, 0.38), length: 0.25, cut: 2400 });
     if (Math.random() < 0.5) this.play({ rate: rate * rand(0.7, 0.9), pan, dist, dry: 0.2 * dry, wet: 0.1, delay: rand(0.45, 0.9), length: 0.3, cut: 1800 });
+  }
+
+  // Estrelas que assobiam. Cada assobio e um tom puro que desce ou sobe, com vibrato leve, e varios
+  // tocam juntos em frequencias diferentes. O ar absorve o agudo com a distancia, e tons mais altos
+  // perdem mais (cerca de 5 dB/km a 1 kHz, crescendo com a frequencia a 1,3 de expoente).
+  whistle(pan: number, dist: number, inch: number, shell: string) {
+    if (shell !== "whistle" || !this.ready) return;
+    const ctx = this.ctx!;
+    const ts = this.timeScale;
+    const n = clamp(Math.round(inch * 1.1), 3, 9);
+    const base = 0.05 * clamp(Math.pow(inch / 6, 0.8), 0.4, 1.6) / (1 + dist / 260);
+    for (let i = 0; i < n; i++) {
+      const down = Math.random() < 0.6;
+      const f0 = down ? rand(1500, 3000) : rand(800, 1800);
+      const f1 = clamp(down ? f0 * rand(0.5, 0.7) : f0 * rand(1.35, 1.8), 800, 3000);
+      const dur = rand(1.0, 1.9);
+      const t = ctx.currentTime + (dist / SOUND_SPEED + rand(0, 0.35)) / ts;
+      const end = t + dur / ts;
+      const loss = Math.pow(10, -(5 * Math.pow((f0 + f1) / 2000, 1.3) * (dist / 1000)) / 20);
+      const level = base * loss;
+
+      const osc = ctx.createOscillator();
+      osc.frequency.setValueAtTime(f0 * ts, t);
+      osc.frequency.exponentialRampToValueAtTime(f1 * ts, end);
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = rand(5, 8) * ts;
+      const depth = ctx.createGain();
+      depth.gain.value = ((f0 + f1) / 2) * 0.012 * ts;
+      lfo.connect(depth).connect(osc.frequency);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level, t + 0.05 / ts);
+      g.gain.setValueAtTime(level, end - 0.2 / ts);
+      g.gain.linearRampToValueAtTime(0, end);
+      const air = ctx.createBiquadFilter();
+      air.type = "lowpass";
+      air.frequency.value = Math.min(12000, 14000 / (1 + dist / 400));
+      const p = ctx.createStereoPanner();
+      p.pan.value = clamp(pan + rand(-0.12, 0.12), -1, 1);
+      osc.connect(g).connect(air).connect(p).connect(this.bus);
+      osc.start(t);
+      lfo.start(t);
+      osc.stop(end + 0.05);
+      lfo.stop(end + 0.05);
+      this.voices++;
+      osc.onended = () => this.voices--;
+    }
   }
 
   // Divisao de uma crossette. Carga menor, entao mais aguda e curta.

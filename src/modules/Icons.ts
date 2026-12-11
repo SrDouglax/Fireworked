@@ -93,6 +93,16 @@ const shapes: Record<ShellId | "random", () => string> = {
       return `<path d="M${C} 23Q${f(C + k * 2.2)} 0 ${f(ex)} ${f(ey)}" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none" opacity="${0.6 + 0.4 * (1 - Math.abs(k) / 4)}"/>` + dot(ex, ey, 1.2);
     }).join(""),
 
+  whistle: () =>
+    around(6, (a) => {
+      const pts = Array.from({ length: 9 }, (_, j) => {
+        const r = 3 + j * 0.95;
+        const w = Math.sin(j * 1.9) * (0.5 + j * 0.16);
+        return [C + Math.cos(a) * r - Math.sin(a) * w, C + Math.sin(a) * r + Math.cos(a) * w] as const;
+      });
+      return `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.8"/>` + dot(...pts[8], 1.4);
+    }),
+
   random: () =>
     around(6, (a) => line(...polar(9, 10, a, 2), ...polar(9, 10, a, 5.5), 1.3)) +
     around(8, (a) => dot(...polar(19, 10, a, 4.2), 1)) +
