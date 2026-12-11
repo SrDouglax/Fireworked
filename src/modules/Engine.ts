@@ -6,6 +6,7 @@ import { Sfx } from "./Audio";
 import { Particles, type Camera } from "./Particles";
 import { pickPalette, type ShellDef } from "./Shells";
 import { EMBER, TAIL, flashId, spriteAt, GOLD } from "./Sprites";
+import { reflect } from "./Water";
 
 interface Shell {
   x: number; y: number; z: number;
@@ -81,8 +82,9 @@ export class Engine {
     this.canvas.style.height = `${this.H}px`;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    const hy = this.H * 0.88;
-    const s0 = Math.min((hy * 0.97) / 300, this.W / 250);
+    // O horizonte sobe para sobrar lago na tela, mas a escala continua a de quando ele ficava em 88%.
+    const hy = this.H * 0.72;
+    const s0 = Math.min((this.H * 0.88 * 0.97) / 300, this.W / 250);
     this.cam.hy = hy;
     this.cam.cx = this.W / 2;
     this.cam.f = s0 * REF_Z;
@@ -104,7 +106,10 @@ export class Engine {
     sky.addColorStop(1, "#0e1626");
     b.fillStyle = sky;
     b.fillRect(0, 0, W, hy);
-    b.fillStyle = "#03050a";
+    const water = b.createLinearGradient(0, hy, 0, H);
+    water.addColorStop(0, "#080e1a");
+    water.addColorStop(1, "#02040a");
+    b.fillStyle = water;
     b.fillRect(0, hy, W, H - hy);
     b.fillStyle = "#dfe8ff";
     for (let i = 0; i < 180; i++) {
@@ -118,16 +123,16 @@ export class Engine {
     f.clearRect(0, 0, W, H);
     f.fillStyle = "#020308";
     f.beginPath();
-    f.moveTo(0, H);
+    f.moveTo(0, hy);
     for (let x = 0; x <= W + 6; x += 6) {
       const h = 7 + 5 * Math.sin(x * 0.006 + 1.3) + 3 * Math.sin(x * 0.017 + 0.4) + 2 * Math.sin(x * 0.041) + Math.random() * 2.5;
       f.lineTo(x, hy - h * k);
     }
-    f.lineTo(W, H);
+    f.lineTo(W, hy);
     f.closePath();
     f.fill();
     f.fillStyle = "rgba(255, 214, 150, 0.55)";
-    for (let i = 0; i < 16; i++) f.fillRect(Math.random() * W, hy + rand(2, 7) * k, 1.3, 1.3);
+    for (let i = 0; i < 16; i++) f.fillRect(Math.random() * W, hy - rand(0.5, 3.5) * k, 1.3, 1.3);
   }
 
   // Coloca o ponto da tela no plano de referencia, em metros.
@@ -261,5 +266,6 @@ export class Engine {
 
     ctx.globalCompositeOperation = "source-over";
     ctx.drawImage(this.front, 0, 0, W, H);
+    reflect(ctx, this.canvas, W, H, cam.hy, this.dpr, this.time, this.calm, this.particles.quality > 0.7 ? 3 : 6);
   }
 }
