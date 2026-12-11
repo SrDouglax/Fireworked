@@ -1,13 +1,13 @@
 import { G, INCH_ALT, MIN_TUBE_INCH, REF_Z, apexTime, clamp, launchSpeed, rand, speedForRadius } from "../physics";
-import type { Sfx } from "./Audio";
+import type { BurnKind, BurnVoice, Sfx } from "./Audio";
 import type { Engine } from "./Engine";
 import { FLAG_CRACKLE, FLAG_HOLD, type Particles } from "./Particles";
 import { PALETTES, type BurstContext, type ShellDef, type ShellId } from "./Shells";
-import { EMBER, colorOf } from "./Sprites";
+import { EMBER, GOLD, WHITE, colorOf, glowId } from "./Sprites";
 
 type Pal = [number, number];
 
-export type GroundKind = "cake" | "candle";
+export type GroundKind = "cake" | "candle" | "fountain" | "gerb";
 export type CakePattern = "fanLeft" | "fanRight" | "v" | "line" | "random";
 
 export interface GroundSpec {
@@ -18,6 +18,10 @@ export interface GroundSpec {
   inch?: number;
   pattern?: CakePattern;
   pal?: Pal;
+  // Fonte e gerb. Cor prateada em vez de dourada, altura do jato em metros e duracao em segundos.
+  silver?: boolean;
+  height?: number;
+  duration?: number;
 }
 
 interface Env {
@@ -241,6 +245,104 @@ class Candle implements Effect {
   }
 }
 
+// Prata imita o titanio, que vai de branco a ouro palido. Ouro imita carvao e ferro, que esfriam para laranja.
+const SILVER = glowId(50, 25, 85);
+const PALE_GOLD = glowId(42, 80, 62);
+
+interface JetStyle {
+  kind: BurnKind;
+  name: string;
+  // Meio angulo do cone de saida, em radianos.
+  spread: number;
+  // Faiscas por segundo para um jato de 6 m.
+  rate: number;
+  sound: number;
+}
+
+const FOUNTAIN: JetStyle = { kind: "fountain", name: "fountain", spread: 0.2, rate: 230, sound: 1 };
+const GERB: JetStyle = { kind: "gerb", name: "gerb", spread: 0.07, rate: 150, sound: 1.3 };
+
+const RAMP = 0.7;
+const TAPER = 1.6;
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+// Fonte ou gerb. Um bico no chao joga faiscas balisticas que sobem ate a altura pedida e caem em arco.
+// Cada faisca recebe a velocidade que a leva a uma altura sorteada, dada a sua propria resistencia do ar,
+// entao poucas chegam ao topo e a maioria fica perto da base. Acende rapido, sustenta e vai morrendo.
+class Jet implements Effect {
+  private t = 0;
+  private acc = 0;
+  private phase = Math.random() * 6.28;
+  private voice: BurnVoice | null;
+  private ts: number;
+  private fading = false;
+
+  constructor(
+    private env: Env,
+    private style: JetStyle,
+    private X: number,
+    private y: number,
+    private Z: number,
+    private height: number,
+    private dur: number,
+    private silver: boolean
+  ) {
+    const { e, sfx } = env;
+    this.ts = sfx.timeScale;
+    this.voice = sfx.burn(style.kind, e.pan(X, Z), Math.hypot(X, y, Z), style.sound * Math.sqrt(height / 6));
+    e.flash(X, y + 1.5, Z, silver ? 50 : 36, 4 + height * 0.4, 0.2, 0.3);
+  }
+
+  update(dt: number) {
+    const { p, sfx } = this.env;
+    const t = (this.t += dt);
+    if (this.voice) {
+      if (sfx.timeScale !== this.ts) {
+        this.ts = sfx.timeScale;
+        this.voice.rate(this.ts);
+      }
+      if (!this.fading && t >= this.dur - TAPER) {
+        this.fading = true;
+        this.voice.stop(TAPER);
+      }
+    }
+    if (t >= this.dur) return false;
+
+    const env = smooth(Math.min(1, t / RAMP)) * smooth(Math.min(1, (this.dur - t) / TAPER));
+    if (p.crowded) return true;
+    this.acc += this.style.rate * Math.sqrt(this.height / 6) * env * dt * p.quality;
+    // O jato respira um pouco, como a pressao da carga.
+    const H = this.height * (0.45 + 0.55 * env) * (1 + 0.07 * Math.sin(t * 9 + this.phase));
+    const n = Math.min(this.acc | 0, 60);
+    this.acc -= n;
+    for (let i = 0; i < n; i++) this.spark(H, dt);
+    return true;
+  }
+
+  private spark(H: number, dt: number) {
+    const k = rand(0.035, 0.07);
+    const h = H * (1 - 0.72 * Math.sqrt(Math.random()));
+    const v = launchSpeed(h, k);
+    const a = this.style.spread * Math.pow(Math.random(), 0.8);
+    const az = Math.random() * Math.PI * 2;
+    const sa = Math.sin(a);
+    const vx = v * sa * Math.cos(az);
+    const vy = v * Math.cos(a);
+    const vz = v * sa * Math.sin(az);
+    // Nasce em algum ponto do passo, para as faiscas nao sairem todas na mesma linha a cada quadro.
+    const u = Math.random() * dt;
+    const hot = Math.random() < 0.18;
+    this.env.p.ember(
+      this.X + vx * u, this.y + vy * u, this.Z + vz * u, vx, vy, vz,
+      apexTime(v, k) * rand(1, 1.5),
+      this.silver ? rand(0.6, 1) : rand(0.55, 0.95),
+      k,
+      hot ? WHITE : this.silver ? SILVER : GOLD,
+      this.silver ? PALE_GOLD : EMBER
+    );
+  }
+}
+
 // Efeitos de solo e baterias. Vivem no mesmo pool de particulas e no mesmo relogio do motor, entao
 // obedecem ao teto de particulas, a qualidade adaptativa e a camera lenta sem tratamento especial.
 export class GroundFx {
@@ -259,10 +361,23 @@ export class GroundFx {
   ignite(spec: GroundSpec): string {
     if (this.live.length >= MAX_LIVE) return "";
     const { e } = this.env;
-    const Z = spec.z ?? rand(290, 420);
+    // Jatos baixos somem a distancia, entao ficam na metade mais proxima da faixa.
+    const jet = spec.kind === "fountain" || spec.kind === "gerb";
+    const Z = spec.z ?? (jet ? rand(280, 340) : rand(290, 420));
     const lateral = (e.halfWidth * Z) / REF_Z;
     const X = clamp(spec.x ?? rand(-0.8, 0.8), -1.05, 1.05) * lateral;
-    return spec.kind === "candle" ? this.candle(spec, X, Z) : this.cake(spec, X, Z);
+    if (spec.kind === "candle") return this.candle(spec, X, Z);
+    if (spec.kind === "cake") return this.cake(spec, X, Z);
+    return this.jet(spec, X, Z);
+  }
+
+  private jet(spec: GroundSpec, X: number, Z: number) {
+    const gerb = spec.kind === "gerb";
+    const silver = spec.silver ?? Math.random() < (gerb ? 0.55 : 0.3);
+    const height = clamp(spec.height ?? (gerb ? rand(6, 12) : rand(3, 9)), 3, 12);
+    const dur = clamp(spec.duration ?? (gerb ? rand(8, 14) : rand(12, 25)), 8, 25);
+    this.live.push(new Jet(this.env, gerb ? GERB : FOUNTAIN, X, this.env.e.groundY(X, Z), Z, height, dur, silver));
+    return `${silver ? "Silver" : "Gold"} ${gerb ? GERB.name : FOUNTAIN.name}, ${Math.round(height)} m, ${Math.round(dur)} s`;
   }
 
   private candle(spec: GroundSpec, X: number, Z: number) {
