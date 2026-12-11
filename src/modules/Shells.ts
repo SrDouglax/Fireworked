@@ -2,7 +2,7 @@ import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
 import { EMBER, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade";
 
 export interface BurstContext {
   p: Particles;
@@ -24,6 +24,8 @@ export interface ShellDef {
   dot: string;
   weight: number;
   blurb: string;
+  // Segundos de previa no cartao antes de repetir. Padrao 4,2, para as de queima longa.
+  hold?: number;
   burst(c: BurstContext): void;
 }
 
@@ -160,7 +162,7 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2, blurb: "Slow golden stars with long tails that droop.",
+    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2, blurb: "Slow golden stars with long tails that droop.", hold: 5.4,
     burst(c) {
       sphere(c, starCount(c.inch, 13, 50, 150), c.R * 0.8, { k: 0.04, life: [4.2, 5.4], size: 1.8, emit: 0.03, tail: 1, second: undefined });
     },
@@ -215,6 +217,12 @@ export const SHELLS: ShellDef[] = [
       sphere(c, starCount(c.inch, 7, 22, 62), c.R * 0.4, { k: 0.03, life: [2.1, 2.7], size: 1.6, hue: c.hue2 });
     },
   },
+  {
+    id: "brocade", name: "Brocade", dot: "hsl(32 100% 54%)", weight: 1.2, blurb: "Dense golden tails that hang and fall like hair.", hold: 7.2,
+    burst(c) {
+      sphere(c, starCount(c.inch, 10, 36, 90), c.R * 0.9, { k: 0.055, life: [5.6, 7.0], size: 2.0, emit: 0.034, tail: 3, second: undefined });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -242,6 +250,7 @@ const CONTRASTS: [number, number][] = [
 export function pickPalette(def: ShellDef): [number, number] {
   if (def.id === "change" || def.id === "pistil") return CONTRASTS[Math.floor(Math.random() * CONTRASTS.length)];
   if (def.id === "willow") return [40, 30];
+  if (def.id === "brocade") return [36, 28];
   if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
   if (def.id === "heart") return [350, 330];
   return PALETTES[Math.floor(Math.random() * PALETTES.length)];

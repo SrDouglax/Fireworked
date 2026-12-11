@@ -72,6 +72,14 @@ const shapes: Record<ShellId | "random", () => string> = {
 
   pistil: () => around(14, (a) => dot(...polar(C, C, a, 10), 1.2, 0.6)) + around(6, (a) => dot(...polar(C, C, a, 4.2), 1.5)) + dot(C, C, 1.6),
 
+  brocade: () =>
+    Array.from({ length: 13 }, (_, i) => {
+      const k = i - 6;
+      const ex = C + k * 2.2, ey = 21 + Math.abs(k) * 0.9;
+      const o = 0.5 + 0.5 * (1 - Math.abs(k) / 7);
+      return `<path d="M${C} 5Q${f(C + k * 1.7)} 3 ${f(ex)} ${f(ey)}" stroke="currentColor" stroke-width="1" stroke-linecap="round" fill="none" opacity="${o}"/>` + dot(ex, ey, 0.9, o);
+    }).join("") + dot(C, 5, 1.5),
+
   random: () =>
     around(6, (a) => line(...polar(9, 10, a, 2), ...polar(9, 10, a, 5.5), 1.3)) +
     around(8, (a) => dot(...polar(19, 10, a, 4.2), 1)) +

@@ -45,6 +45,8 @@ const TAILS = [
   { life: 0.45, vary: 0.4, k: 0.2, jitter: 1.8 },
   { life: 1.2, vary: 0.9, k: 0.06, jitter: 1.1 },
   { life: 0.8, vary: 0.5, k: 0.12, jitter: 1.4 },
+  // Brocado. Faiscas duradouras com muito arrasto, que ficam para tras e desenham fios.
+  { life: 2.2, vary: 1.4, k: 0.18, jitter: 0.7 },
 ];
 
 export class Particles {

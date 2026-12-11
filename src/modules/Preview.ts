@@ -63,7 +63,7 @@ export class Preview {
     this.last = now;
     this.time += dt;
     this.since += dt;
-    if (this.since > (this.current.id === "willow" ? 5.4 : 4.2)) {
+    if (this.since > (this.current.hold ?? 4.2)) {
       this.since = 0;
       this.fire();
     }
