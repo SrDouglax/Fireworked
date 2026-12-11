@@ -33,7 +33,10 @@ const controls = new Controls(
       show.enabled = on;
       if (on) show.restart();
     },
-    slow: (on) => (engine.timeScale = on ? 0.3 : 1),
+    slow: (on) => {
+      engine.timeScale = on ? 0.3 : 1;
+      sfx.timeScale = engine.timeScale;
+    },
     sound: (on) => {
       sfx.setEnabled(on);
       save(on);

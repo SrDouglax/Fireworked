@@ -61,6 +61,7 @@ export class Sfx {
   private fizz: AudioBuffer | null = null;
   private voices = 0;
   enabled = true;
+  timeScale = 1;
 
   unlock() {
     if (!this.ctx) {
@@ -217,15 +218,17 @@ export class Sfx {
     if (!spec) return;
     const ctx = this.ctx!;
     const [strength, secs] = spec;
-    const t = ctx.currentTime + dist / SOUND_SPEED + 0.05;
+    const ts = this.timeScale;
+    const t = ctx.currentTime + (dist / SOUND_SPEED + 0.05) / ts;
     const src = ctx.createBufferSource();
     src.buffer = this.sizzleBuffer();
+    src.playbackRate.value = ts;
     const g = ctx.createGain();
     const level = (0.12 * strength * clamp(inch / 6, 0.5, 1.4)) / (1 + dist / 90);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(level, t + 0.1);
-    g.gain.setValueAtTime(level, t + secs * 0.6);
-    g.gain.setTargetAtTime(0, t + secs * 0.6, secs * 0.13);
+    g.gain.linearRampToValueAtTime(level, t + 0.1 / ts);
+    g.gain.setValueAtTime(level, t + (secs * 0.6) / ts);
+    g.gain.setTargetAtTime(0, t + (secs * 0.6) / ts, (secs * 0.13) / ts);
     const p = ctx.createStereoPanner();
     p.pan.value = clamp(pan, -1, 1);
     src.connect(g).connect(p).connect(this.bus);
@@ -240,10 +243,11 @@ export class Sfx {
 
   private play(o: { rate: number; pan: number; dist: number; dry: number; wet: number; delay?: number; length?: number; cut?: number }) {
     const ctx = this.ctx!;
-    const t = ctx.currentTime + o.dist / SOUND_SPEED + (o.delay ?? 0);
+    const ts = this.timeScale;
+    const t = ctx.currentTime + (o.dist / SOUND_SPEED + (o.delay ?? 0)) / ts;
     const src = ctx.createBufferSource();
     src.buffer = this.pulse();
-    src.playbackRate.value = o.rate;
+    src.playbackRate.value = o.rate * ts;
 
     // As gravacoes ja tem a perda de agudos de quem ouve de longe. O ar so completa isso.
     const air = ctx.createBiquadFilter();
@@ -256,7 +260,7 @@ export class Sfx {
     const env = ctx.createGain();
     if (o.length) {
       env.gain.setValueAtTime(1, t);
-      env.gain.setTargetAtTime(0, t + o.length * 0.6, o.length * 0.12);
+      env.gain.setTargetAtTime(0, t + (o.length * 0.6) / ts, (o.length * 0.12) / ts);
     }
     air.connect(env);
 

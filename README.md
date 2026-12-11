@@ -23,7 +23,7 @@ Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (co
 | Lançar uma bomba onde tocar | clique ou toque | |
 | Tipo de bomba | chips da barra | `1` a `9`, `0` aleatório |
 | Show automático (começa desligado) | botão play | `A` |
-| Câmera lenta | botão relógio | `S` |
+| Câmera lenta (o som também desacelera, ficando mais grave e atrasado) | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
 | Finale | botão de brilho | `Espaço` |
 | Tela cheia | botão de cantos | `F` |
