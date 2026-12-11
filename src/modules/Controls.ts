@@ -85,6 +85,7 @@ export class Controls {
       if (this.popOpen && !(e.target as Element).closest("#pop, #picker")) this.closePop();
     });
 
+    new ResizeObserver(() => document.documentElement.style.setProperty("--bar-w", `${$("bar").getBoundingClientRect().width}px`)).observe($("bar"));
     this.toggle("auto", () => this.set("auto", !this.state.auto));
     this.toggle("slow", () => this.set("slow", !this.state.slow));
     this.toggle("sound", () => this.set("sound", !this.state.sound));

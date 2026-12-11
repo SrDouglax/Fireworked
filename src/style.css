@@ -247,6 +247,7 @@ button:focus-visible {
 .card {
   flex: none;
   display: grid;
+  min-height: 128px;
   grid-template-columns: 192px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   column-gap: 12px;
@@ -435,4 +436,26 @@ kbd {
 .opt.swatch[aria-checked="true"] {
   opacity: 1;
   border-color: var(--fg);
+}
+
+/* Os popovers tem a largura da barra, medida por script. Largura fixa de nome na barra para ela nao
+   mudar de tamanho a cada bomba escolhida. */
+#pop,
+#tune-pop {
+  width: var(--bar-w, 408px);
+  max-width: calc(100vw - 16px);
+}
+#picker-name {
+  display: inline-block;
+  min-width: 96px;
+  text-align: left;
+}
+.grid {
+  width: 100%;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+}
+@media (max-width: 520px) {
+  #picker-name {
+    min-width: 0;
+  }
 }
