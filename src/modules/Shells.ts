@@ -1,8 +1,8 @@
-import { FLAG_CRACKLE, FLAG_SPLIT, type Particles } from "./Particles";
-import { EMBER, colorOf } from "./Sprites";
+import { FLAG_CRACKLE, FLAG_EMBER, FLAG_SPLIT, type Particles } from "./Particles";
+import { EMBER, GOLD, colorOf } from "./Sprites";
 import { rand, speedForRadius } from "../physics";
 
-export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe";
+export type ShellId = "peony" | "mum" | "ring" | "heart" | "willow" | "palm" | "crossette" | "crackle" | "strobe" | "change" | "pistil" | "brocade" | "dahlia" | "horsetail" | "whistle" | "salute";
 
 export interface BurstContext {
   p: Particles;
@@ -24,6 +24,10 @@ export interface ShellDef {
   dot: string;
   weight: number;
   blurb: string;
+  // Segundos de previa no cartao antes de repetir. Padrao 4,2, para as de queima longa.
+  hold?: number;
+  // Claroes proprios do estouro, com o raio em multiplos do raio da esfera. Sem isto vale o clarao suave padrao.
+  flash?: { life: number; power: number; rad: number }[];
   burst(c: BurstContext): void;
 }
 
@@ -68,14 +72,19 @@ interface StarOpts {
   tail?: number;
   strobe?: [number, number];
   splitAt?: number;
+  // Segunda cor da estrela e a fatia da vida, entre as duas, em que a troca acontece.
+  shift?: number;
+  shiftFrac?: [number, number];
 }
 
 function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) {
   const s = o.speed * rand(0.94, 1.06);
+  const life = rand(o.life[0], o.life[1]);
+  const fr = o.shiftFrac ?? [0.26, 0.38];
   c.p.spawn({
     x: c.x, y: c.y, z: c.z,
     vx: c.vx + dx * s, vy: c.vy + dy * s, vz: c.vz + dz * s,
-    life: rand(o.life[0], o.life[1]),
+    life,
     size: o.size * rand(0.85, 1.15),
     k: o.k * rand(0.93, 1.07),
     c0: o.c0,
@@ -85,16 +94,18 @@ function star(c: BurstContext, dx: number, dy: number, dz: number, o: StarOpts) 
     tail: o.tail,
     splitAt: o.splitAt,
     strobe: o.strobe ? rand(o.strobe[0], o.strobe[1]) : 0,
+    shift: o.shift,
+    shiftAt: life * (1 - rand(fr[0], fr[1])),
   });
 }
 
 const starCount = (inch: number, per: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(inch * per)));
 
-function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed" | "c0"> & { second?: number }) {
+function sphere(c: BurstContext, n: number, R: number, o: Omit<StarOpts, "speed" | "c0"> & { second?: number; hue?: number }) {
   const speed = speedForRadius(o.k, R);
   for (let i = 0; i < n; i++) {
     const [dx, dy, dz] = unit();
-    const hue = o.second !== undefined && Math.random() < 0.28 ? o.second : c.hue;
+    const hue = o.second !== undefined && Math.random() < 0.28 ? o.second : o.hue ?? c.hue;
     star(c, dx, dy, dz, { ...o, speed, c0: colorOf(hue) });
   }
 }
@@ -153,7 +164,7 @@ export const SHELLS: ShellDef[] = [
     },
   },
   {
-    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2, blurb: "Slow golden stars with long tails that droop.",
+    id: "willow", name: "Willow", dot: "hsl(40 95% 58%)", weight: 2, blurb: "Slow golden stars with long tails that droop.", hold: 5.4,
     burst(c) {
       sphere(c, starCount(c.inch, 13, 50, 150), c.R * 0.8, { k: 0.04, life: [4.2, 5.4], size: 1.8, emit: 0.03, tail: 1, second: undefined });
     },
@@ -195,6 +206,81 @@ export const SHELLS: ShellDef[] = [
       sphere(c, starCount(c.inch, 18, 60, 170), c.R, { k: 0.03, life: [3.0, 4.2], size: 1.7, strobe: [0.16, 0.34], second: undefined });
     },
   },
+  {
+    id: "change", name: "Color change", dot: "hsl(150 70% 58%)", weight: 2, blurb: "Stars that switch color halfway through the burn.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 24, 70, 240), c.R, { k: 0.03, life: [3.2, 4.0], size: 1.6, shift: colorOf(c.hue2) });
+    },
+  },
+  {
+    id: "pistil", name: "Pistil", dot: "hsl(8 85% 60%)", weight: 2, blurb: "A sphere with a smaller core in a second color.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 18, 56, 170), c.R, { k: 0.03, life: [2.6, 3.3], size: 1.6, second: undefined });
+      sphere(c, starCount(c.inch, 7, 22, 62), c.R * 0.4, { k: 0.03, life: [2.1, 2.7], size: 1.6, hue: c.hue2 });
+    },
+  },
+  {
+    id: "brocade", name: "Brocade", dot: "hsl(32 100% 54%)", weight: 1.2, blurb: "Dense golden tails that hang and fall like hair.", hold: 7.2,
+    burst(c) {
+      sphere(c, starCount(c.inch, 10, 36, 90), c.R * 0.9, { k: 0.055, life: [5.6, 7.0], size: 2.0, emit: 0.034, tail: 3, second: undefined });
+    },
+  },
+  {
+    id: "dahlia", name: "Dahlia", dot: "hsl(300 80% 68%)", weight: 1, blurb: "A few large comets that open in petals.",
+    burst(c) {
+      const petals = Math.round(Math.min(12, Math.max(7, c.inch * 1.7)));
+      const k = 0.03;
+      const speed = speedForRadius(k, c.R * 0.9);
+      const off = Math.random() * Math.PI * 2;
+      for (let i = 0; i < petals; i++) {
+        // Direcoes espalhadas por igual na esfera (espiral de Fibonacci). Cada petala e um leque curto de tres estrelas.
+        const y = 1 - (2 * (i + 0.5)) / petals;
+        const r = Math.sqrt(1 - y * y);
+        const a = off + i * 2.39996;
+        const dx = Math.cos(a) * r, dy = y, dz = Math.sin(a) * r;
+        const [rx, ry, rz] = unit();
+        const dot = rx * dx + ry * dy + rz * dz;
+        let tx = rx - dot * dx, ty = ry - dot * dy, tz = rz - dot * dz;
+        const tl = Math.hypot(tx, ty, tz) || 1;
+        tx /= tl; ty /= tl; tz /= tl;
+        for (const [spread, scale] of [[-0.13, 0.9], [0, 1], [0.13, 0.9]]) {
+          let ex = dx + tx * spread, ey = dy + ty * spread, ez = dz + tz * spread;
+          const el = Math.hypot(ex, ey, ez);
+          ex /= el; ey /= el; ez /= el;
+          star(c, ex, ey, ez, { k, speed: speed * scale, life: [3.2, 3.8], size: 2.8, c0: colorOf(c.hue), emit: 0.035, tail: 1 });
+        }
+      }
+    },
+  },
+  {
+    id: "horsetail", name: "Horsetail", dot: "hsl(42 90% 62%)", weight: 1, blurb: "A narrow fan that climbs, then falls in long arcs.", hold: 6.6,
+    burst(c) {
+      const k = 0.04;
+      const cone = Math.cos(0.7);
+      const n = starCount(c.inch, 8, 28, 70);
+      for (let i = 0; i < n; i++) {
+        const cy = rand(cone, 1);
+        const sy = Math.sqrt(1 - cy * cy);
+        const a = Math.random() * Math.PI * 2;
+        star(c, Math.cos(a) * sy, cy, Math.sin(a) * sy, {
+          k, speed: speedForRadius(k, c.R * rand(0.75, 1.3)), life: [4.8, 6.0], size: 2.0, c0: colorOf(c.hue), emit: 0.04, tail: 3,
+        });
+      }
+    },
+  },
+  {
+    id: "whistle", name: "Whistle", dot: "hsl(190 25% 88%)", weight: 1, blurb: "Fast stars that shriek as they fly.",
+    burst(c) {
+      sphere(c, starCount(c.inch, 4, 14, 40), c.R * 0.95, { k: 0.05, life: [1.6, 2.4], size: 1.8, emit: 0.05, tail: 0, second: undefined });
+    },
+  },
+  {
+    id: "salute", name: "Salute", dot: "hsl(48 40% 94%)", weight: 0.7, blurb: "A blinding flash and a hard bang, with barely a spark.", hold: 2.4,
+    flash: [{ life: 0.14, power: 1.8, rad: 2.2 }, { life: 0.09, power: 8, rad: 0.7 }],
+    burst(c) {
+      sphere(c, starCount(c.inch, 2.5, 10, 26), c.R * 0.3, { k: 0.1, life: [0.35, 0.85], size: 1.4, flags: FLAG_EMBER, c1: GOLD, second: undefined });
+    },
+  },
 ];
 
 export const SHELL_BY_ID = Object.fromEntries(SHELLS.map((s) => [s.id, s])) as Record<ShellId, ShellDef>;
@@ -209,9 +295,22 @@ export function pickShell(): ShellDef {
   return SHELLS[0];
 }
 
+// Pares de alto contraste, usados na troca de cor e no pistilo. Vermelho e verde, prata e dourado, azul e dourado.
+const CONTRASTS: [number, number][] = [
+  [352, 135],
+  [-1, 44],
+  [215, 44],
+  [285, 135],
+  [135, 352],
+  [352, 55],
+];
+
 export function pickPalette(def: ShellDef): [number, number] {
+  if (def.id === "change" || def.id === "pistil") return CONTRASTS[Math.floor(Math.random() * CONTRASTS.length)];
   if (def.id === "willow") return [40, 30];
-  if (def.id === "strobe" || def.id === "crackle") return [-1, 44];
+  if (def.id === "brocade") return [36, 28];
+  if (def.id === "horsetail") return Math.random() < 0.5 ? [40, 30] : [-1, 44];
+  if (def.id === "strobe" || def.id === "crackle" || def.id === "whistle" || def.id === "salute") return [-1, 44];
   if (def.id === "heart") return [350, 330];
   return PALETTES[Math.floor(Math.random() * PALETTES.length)];
 }

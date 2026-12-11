@@ -171,11 +171,14 @@ export class Engine {
       inch: s.inch, R, hue: s.pal[0], hue2: s.pal[1],
     });
     const hue = s.pal[0] < 0 ? 45 : s.pal[0];
-    this.flashes.push({ x: s.x, y: s.y, z: s.z, hue, life: 0.55, max: 0.55, rad: R * 1.5, power: 0.3 + s.inch / 30 });
+    for (const fl of s.def.flash ?? [{ life: 0.55, power: 0.3 + s.inch / 30, rad: 1.5 }]) {
+      this.flashes.push({ x: s.x, y: s.y, z: s.z, hue, life: fl.life, max: fl.life, rad: R * fl.rad, power: fl.power });
+    }
 
     const dist = Math.hypot(s.x, s.y, s.z);
     this.sfx.burst(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.sfx.sizzle(this.pan(s.x, s.z), dist, s.inch, s.def.id);
+    this.sfx.whistle(this.pan(s.x, s.z), dist, s.inch, s.def.id);
     this.onInfo?.(`${Math.round(s.inch)} in ${s.def.name} · ${Math.round(s.y)} m · sound in ${(dist / SOUND_SPEED).toFixed(1)} s`);
   }
 

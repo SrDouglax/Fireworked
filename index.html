@@ -13,14 +13,21 @@
     <p class="hint" id="hint">Tap anywhere to launch a shell</p>
     <p class="info" id="info" aria-live="off"></p>
 
-    <div class="card" id="card" aria-hidden="true">
-      <canvas id="card-canvas"></canvas>
-      <div class="card-head"><strong id="card-name"></strong><kbd id="card-key"></kbd></div>
-      <p id="card-desc"></p>
+    <div class="pop" id="pop" aria-hidden="true">
+      <div class="card" id="card">
+        <canvas id="card-canvas"></canvas>
+        <div class="card-head"><strong id="card-name"></strong><kbd id="card-key"></kbd></div>
+        <p id="card-desc"></p>
+      </div>
+      <div class="grid" id="shells" role="radiogroup" aria-label="Shell type"></div>
     </div>
 
     <div class="bar" id="bar" role="toolbar" aria-label="Fireworks controls">
-      <div class="group chips" id="shells" role="radiogroup" aria-label="Shell type"></div>
+      <button class="picker" id="picker" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="pop" title="Shell type ([ and ] to cycle)">
+        <span class="mini" id="picker-mini"></span>
+        <span id="picker-name"></span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5l6-6 6 6" /></svg>
+      </button>
       <span class="sep" aria-hidden="true"></span>
       <div class="group">
         <button class="icon" id="auto" type="button" aria-pressed="false" aria-label="Auto show" title="Auto show (A)">

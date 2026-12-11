@@ -18,12 +18,20 @@ Simulador de fogos de artifício em TypeScript e Canvas 2D, sem dependências em
 
 Peony, Mum (crisântemo, com cauda), Ring (anel num plano aleatório), Heart (coração), Willow (salgueiro dourado), Palm (palmeira), Crossette (as estrelas se dividem em cruz), Crackle (estrelas que estalam ao fim) e Strobe (estrelas piscantes).
 
+- **Color change.** Cada estrela troca de cor no meio da queima (vermelho para verde, prata para dourado, azul para dourado). O instante varia entre 26% e 38% da vida de cada estrela. No pool de partículas é só um segundo id de cor e a vida restante em que a troca acontece, então não há custo extra por quadro além de uma comparação.
+- **Pistil.** Esfera principal com um núcleo menor de outra cor, de queima um pouco mais curta, num par de alto contraste.
+- **Brocade.** Estrelas de 5,6 a 7 s com caudas densas e douradas, de muito arrasto, que ficam para trás e caem como fios. É mais pesada e longa que o willow.
+- **Dahlia.** Poucas estrelas grandes com cauda, em pétalas de três estrelas espalhadas por igual pela esfera.
+- **Horsetail.** Leque estreito para cima. As estrelas sobem, perdem velocidade e caem em arcos com caudas longas.
+- **Whistle.** Estrelas rápidas que assobiam. O assobio é sintético, veja abaixo.
+- **Salute.** Só clarão e estouro seco, com poucas faíscas brancas. O clarão é intenso e dura uns 0,1 s.
+
 ## Controles
 
 | Ação | Mouse ou toque | Teclado |
 | --- | --- | --- |
 | Lançar uma bomba onde tocar | clique ou toque | |
-| Tipo de bomba | chips da barra | `1` a `9`, `0` aleatório |
+| Tipo de bomba | seletor da barra, que abre uma grade com prévia de cada bomba | `1` a `9` e `Q W E R T Y U`, `0` aleatório, `[` e `]` ciclam |
 | Show automático (começa desligado) | botão play | `A` |
 | Câmera lenta (o som também desacelera, ficando mais grave e atrasado) | botão relógio | `S` |
 | Som | botão alto-falante | `M` |
@@ -52,7 +60,7 @@ src/
 └── modules/
     ├── Engine.ts         Câmera, cascos em voo, clarões, desenho e laço principal
     ├── Particles.ts      Estrelas e faíscas num pool de arrays tipados
-    ├── Shells.ts         Os nove tipos de bomba e as paletas de cor
+    ├── Shells.ts         Os tipos de bomba e as paletas de cor
     ├── Audio.ts          Síntese de som, atraso e filtragem por distância
     ├── Show.ts           Show automático e finale
     ├── Controls.ts       Barra, atalhos e estados
@@ -72,9 +80,14 @@ Analisei 66 estouros isolados de gravações abertas do Wikimedia Commons, em `t
 
 Para refazer, rode `fetch.py`, `events.py`, `features.py`, `curves.py`, `fit.py` e `synth_cmp.py` nessa ordem. Precisa de Python com numpy e scipy e de ffmpeg.
 
+## Som das bombas novas
+
+- **Whistle.** Cada bomba solta de 3 a 9 assobios ao mesmo tempo, um tom puro por estrela que desce (60% dos casos, de 1,5 a 3 kHz, para 50 a 70% da frequência) ou sobe (de 0,8 a 1,8 kHz, 1,35 a 1,8 vez), sempre entre 800 e 3000 Hz, com vibrato de 5 a 8 Hz e 1,2% de profundidade, durando de 1 a 1,9 s. Chegam com o atraso da distância (distância dividida por 343 m/s) mais um escalonamento de até 0,35 s. Com a distância o ar tira mais dos tons agudos (perto de 5 dB/km a 1 kHz, crescendo com a frequência elevada a 1,3). O volume segue o calibre. A câmera lenta divide o atraso e multiplica a frequência, como o resto do som. Não é calibrado em gravação real, os números vêm de ordem de grandeza.
+- **Salute.** Uma pancada só, sem a sequência de pulsos do estouro comum, mais grave, com corte de agudos em 3 kHz (4,2 kHz no estouro comum) e eco do relevo logo depois. Fica uns 4 a 8 dB acima do estouro comum nos primeiros 150 ms.
+
 ## Desempenho
 
-As riscas são agrupadas por cor, alfa e espessura, e cada grupo vira um único `stroke`. Céu, estrelas e relevo são pintados uma vez. As partículas ficam em arrays tipados e o motor baixa a densidade das caudas sozinho se o quadro demorar.
+As riscas são agrupadas por cor, alfa e espessura, e cada grupo vira um único `stroke`. Céu, estrelas e relevo são pintados uma vez. As partículas ficam em arrays tipados e o motor baixa a densidade das caudas sozinho se o quadro demorar. As bombas de cauda longa (brocade, horsetail) usam menos estrelas, para que o total de faíscas fique perto do do willow.
 
 ## Aproximações assumidas
 
